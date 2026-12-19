@@ -31,7 +31,7 @@
   );
 
   const state = {
-    appMeta: { repo: "", releaseJsonUrl: "", versionName: "1.0.7", versionCode: 8 },
+    appMeta: { repo: "", releaseJsonUrl: "", versionName: "1.0.8", versionCode: 9 },
     installedVersionCode: 1,
     installedVersionName: "1.0.0",
     latestRelease: null,

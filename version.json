@@ -1,8 +1,8 @@
 {
   "appName": "مكتبة د. هيثم طلعت",
   "applicationId": "com.drhaithamtalaat.academy",
-  "versionName": "1.0.7",
-  "versionCode": 8,
+  "versionName": "1.0.8",
+  "versionCode": 9,
   "forceUpdate": false,
-  "changelog": "نسخة جديدة مسطحة v1.0.7 مع الأيقونة الجديدة وإصلاح فحص التحديثات وتصميم الواجهة الموحد."
+  "changelog": "نقل تخطيط الواجهة (هيدر زجاجي شفاف، بطاقة ترحيب متدرجة، كروت محسّنة) مع الحفاظ على بيانات ومجموعات د. هيثم طلعت."
 }

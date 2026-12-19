@@ -1089,3 +1089,42 @@ textarea {
   border-color: rgba(239, 68, 68, 0.55);
   color: #fecaca;
 }
+
+
+/* === UI Layout Transfer (Refined Glass Header, Gradient Hero & Card Grid) === */
+:root {
+  --glass-bg: rgba(11, 17, 23, 0.78);
+  --glass-border: rgba(212, 169, 94, 0.22);
+  --hero-gradient: linear-gradient(135deg, rgba(212, 169, 94, 0.16) 0%, rgba(19, 28, 38, 0.96) 58%, rgba(11, 17, 23, 0.98) 100%);
+}
+
+header, .topbar, .app-header {
+  background: var(--glass-bg) !important;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--glass-border) !important;
+}
+
+.hero-banner, .welcome-card, .intro-card {
+  background: var(--hero-gradient) !important;
+  border: 1px solid var(--glass-border) !important;
+  border-radius: 18px !important;
+}
+
+.course-card, .book-card, .video-card, .card {
+  border-radius: 16px !important;
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.course-card:hover, .book-card:hover, .video-card:hover, .card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(212, 169, 94, 0.55) !important;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
+}
+
+.bottom-nav, .nav-bar, footer.bottom-bar {
+  background: var(--glass-bg) !important;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-top: 1px solid var(--glass-border) !important;
+}
