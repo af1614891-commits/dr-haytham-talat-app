@@ -31,7 +31,7 @@
   );
 
   const state = {
-    appMeta: { repo: "", releaseJsonUrl: "", versionName: "1.0.14", versionCode: 15 },
+    appMeta: { repo: "", releaseJsonUrl: "", versionName: "1.0.15", versionCode: 16 },
     installedVersionCode: 1,
     installedVersionName: "1.0.0",
     latestRelease: null,
@@ -1575,28 +1575,68 @@
 })();
 
 
-;(function initGitHubAutoUpdateCheckerV12() {
-  const CURRENT_VERSION_CODE = 15;
-  const CURRENT_VERSION_NAME = "1.0.14";
+;(function initGitHubAutoUpdateCheckerV15() {
+  const CURRENT_VERSION_CODE = 16;
+  const CURRENT_VERSION_NAME = "1.0.15";
+  const DISMISSED_KEY = "ht_dismissed_update_code";
 
-  // Check relative version.json (works on GitHub Pages & APK WebView pointing to Pages)
+  // Clear old dismissed flag if current installed version caught up or surpassed it
+  try {
+    const saved = Number(localStorage.getItem(DISMISSED_KEY) || 0);
+    if (saved && saved <= CURRENT_VERSION_CODE) {
+      localStorage.removeItem(DISMISSED_KEY);
+    }
+  } catch (_) {}
+
+  function showManualToast(msg) {
+    if (typeof window.showToast === "function") {
+      window.showToast(msg);
+    } else if (typeof alert === "function") {
+      alert(msg);
+    }
+  }
+
+  function hideBannerIfInstalled() {
+    const banner = document.getElementById("updateBanner") || document.querySelector(".update-banner");
+    if (banner) banner.style.display = "none";
+  }
+
   async function checkForAppUpdate(silent = true) {
     try {
       const bust = `?t=${Date.now()}`;
       const res = await fetch(`version.json${bust}`, { cache: "no-store" });
-      if (!res.ok) return;
+      if (!res.ok) {
+        if (!silent) showManualToast("تعذّر التحقق من التحديثات حالياً");
+        return;
+      }
       const remote = await res.json();
       const remoteCode = Number(remote && remote.versionCode) || 0;
       const remoteName = (remote && remote.versionName) || "";
+
       if (remoteCode > CURRENT_VERSION_CODE) {
-        if (typeof window.htShowUpdateBanner === "function") {
-          window.htShowUpdateBanner(remote);
+        const dismissedCode = Number(localStorage.getItem(DISMISSED_KEY) || 0);
+        // Always show when user presses manual check; auto-check shows unless user dismissed THIS exact remoteCode
+        if (!silent || dismissedCode !== remoteCode) {
+          if (typeof window.htShowUpdateBanner === "function") {
+            window.htShowUpdateBanner(remote);
+          }
+          // Hook dismiss button if present
+          const closeBtn = document.querySelector("#updateBanner .close-btn, .update-banner .close-btn, #btnDismissUpdate");
+          if (closeBtn && !closeBtn.dataset.htBound) {
+            closeBtn.dataset.htBound = "1";
+            closeBtn.addEventListener("click", () => {
+              try { localStorage.setItem(DISMISSED_KEY, String(remoteCode)); } catch (_) {}
+            });
+          }
         }
-      } else if (!silent && typeof window.showToast === "function") {
-        window.showToast(`أنت على أحدث إصدار (${CURRENT_VERSION_NAME})`);
+      } else {
+        hideBannerIfInstalled();
+        if (!silent) {
+          showManualToast(`أنت على أحدث إصدار (${CURRENT_VERSION_NAME})`);
+        }
       }
     } catch (_) {
-      // Ignore network errors silently during background check
+      if (!silent) showManualToast("تعذّر الاتصال بخادم التحديثات");
     }
   }
 
