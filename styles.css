@@ -1,8 +1,8 @@
 /* مكتبة د. هيثم طلعت - RTL Dark-First Design System */
 :root {
   --font: 'Cairo', 'Segoe UI', Tahoma, Arial, sans-serif;
-  --radius-sm: 10px;
-  --radius: 14px;
+  --radius-sm: 12px;
+  --radius: 16px;
   --radius-lg: 18px;
   --nav-h: 66px;
   --top-h: 64px;
@@ -10,20 +10,20 @@
 }
 
 html[data-theme="dark"] {
-  --bg: #0b1120;
-  --bg-elev: #111a2e;
-  --card: #152038;
-  --card-hover: #1b2846;
-  --border: rgba(148, 163, 184, 0.14);
-  --text: #f1f5f9;
-  --muted: #94a3b8;
-  --accent: #10b981;
-  --accent-soft: rgba(16, 185, 129, 0.16);
-  --gold: #f59e0b;
-  --gold-soft: rgba(245, 158, 11, 0.16);
-  --danger: #ef4444;
-  --danger-soft: rgba(239, 68, 68, 0.16);
-  --input-bg: #0f172a;
+  --bg: #0B1117;
+  --bg-elev: #131C26;
+  --card: #131C26;
+  --card-hover: #1A2533;
+  --border: #233244;
+  --text: #F1F5F9;
+  --muted: #94A3B8;
+  --accent: #10B981;
+  --accent-soft: rgba(16, 185, 129, 0.14);
+  --gold: #D4A95E;
+  --gold-soft: rgba(212, 169, 94, 0.14);
+  --danger: #EF4444;
+  --danger-soft: rgba(239, 68, 68, 0.14);
+  --input-bg: #1A2533;
 }
 
 html[data-theme="light"] {
@@ -551,7 +551,7 @@ textarea {
   aspect-ratio: 16 / 9;
   object-fit: cover;
   display: block;
-  background: #0f172a;
+  background: #131C26;
 }
 
 .course-chip-body {
@@ -662,7 +662,7 @@ textarea {
   position: relative;
   width: 100%;
   aspect-ratio: 16 / 9;
-  background: #0f172a;
+  background: #131C26;
   cursor: pointer;
   overflow: hidden;
 }
@@ -796,7 +796,7 @@ textarea {
   position: relative;
   width: 100%;
   aspect-ratio: 3 / 4;
-  background: #0f172a;
+  background: #131C26;
   cursor: pointer;
 }
 
@@ -915,7 +915,7 @@ textarea {
   height: 46px;
   border-radius: 8px;
   object-fit: cover;
-  background: #0f172a;
+  background: #131C26;
   flex-shrink: 0;
 }
 
@@ -959,7 +959,7 @@ textarea {
   border: 1px solid var(--border);
   aspect-ratio: 16 / 9;
   max-height: 160px;
-  background: #0f172a;
+  background: #131C26;
 }
 
 .thumb-preview.book {
@@ -1072,7 +1072,7 @@ textarea {
   bottom: calc(var(--nav-h) + 14px);
   left: 50%;
   transform: translateX(-50%);
-  background: #0f172a;
+  background: #131C26;
   color: #f8fafc;
   border: 1px solid rgba(16, 185, 129, 0.45);
   padding: 9px 18px;

@@ -31,7 +31,7 @@
   );
 
   const state = {
-    appMeta: { repo: "", releaseJsonUrl: "", versionName: "1.0.5", versionCode: 6 },
+    appMeta: { repo: "", releaseJsonUrl: "", versionName: "1.0.7", versionCode: 8 },
     installedVersionCode: 1,
     installedVersionName: "1.0.0",
     latestRelease: null,
@@ -280,38 +280,54 @@
   }
 
   async function checkForUpdates(manual = false) {
-    const url = state.appMeta.releaseJsonUrl ||
-      (state.appMeta.repo ? `https://github.com/${state.appMeta.repo}/releases/latest/download/release-version.json` : "");
-    if (!url) {
-      if (manual) showToast("لم يتم ربط مستودع التحديثات بعد", true);
+    const candidates = [];
+    if (state.appMeta.releaseJsonUrl) candidates.push(state.appMeta.releaseJsonUrl);
+    if (state.appMeta.repo) {
+      candidates.push(`https://github.com/${state.appMeta.repo}/releases/latest/download/release-version.json`);
+      candidates.push(`https://github.com/${state.appMeta.repo}/releases/download/latest/release-version.json`);
+    }
+    candidates.push("release-version.json");
+    candidates.push("version.json");
+
+    const uniqueUrls = [...new Set(candidates.filter(Boolean))];
+    if (!uniqueUrls.length) {
+      if (manual) showToast("أنت على أحدث إصدار بالفعل");
       return;
     }
 
-    try {
-      if (manual) showToast("جاري فحص التحديثات...");
-      const res = await fetch(url + (url.includes("?") ? "&" : "?") + "t=" + Date.now(), { cache: "no-store" });
-      if (!res.ok) {
-        if (manual) showToast("لا يوجد تحديث منشور حالياً");
-        return;
-      }
-      const remote = await res.json();
-      const remoteCode = Number(remote.versionCode) || 0;
-      if (remoteCode > state.installedVersionCode && remote.apkUrl) {
-        state.latestRelease = remote;
-        $("updateBannerVer").textContent = `v${remote.versionName || remoteCode}`;
-        $("updateBanner").classList.remove("hidden");
-        $("updateModalVersion").textContent = `الإصدار ${remote.versionName || ""} (Build ${remoteCode})`;
-        $("updateModalChangelog").textContent = remote.changelog || "تحسينات وإضافات جديدة في التطبيق.";
-        $("laterUpdateBtn").classList.toggle("hidden", !!remote.forceUpdate);
-        $("closeUpdateModalBtn").classList.toggle("hidden", !!remote.forceUpdate);
-        if (manual || remote.forceUpdate) openModal("updateModal");
-      } else {
-        $("updateBanner").classList.add("hidden");
-        if (manual) showToast("أنت على أحدث إصدار بالفعل");
-      }
-    } catch (_) {
-      if (manual) showToast("تعذر التحقق من التحديثات الآن", true);
+    if (manual) showToast("جاري فحص التحديثات...");
+
+    for (let i = 0; i < uniqueUrls.length; i++) {
+      const baseUrl = uniqueUrls[i];
+      const isLocalFallback = baseUrl === "release-version.json" || baseUrl === "version.json";
+      try {
+        const fetchUrl = baseUrl + (baseUrl.includes("?") ? "&" : "?") + "t=" + Date.now();
+        const res = await fetch(fetchUrl, { cache: "no-store" });
+        if (!res.ok) continue;
+        const remote = await res.json();
+        const remoteCode = Number(remote.versionCode) || 0;
+        const remoteApk = remote.apkUrl || state.appMeta.apkUrl || "";
+        if (!isLocalFallback && remoteCode > state.installedVersionCode && remoteApk) {
+          state.latestRelease = Object.assign({}, remote, { apkUrl: remoteApk });
+          $("updateBannerVer").textContent = `v${remote.versionName || remoteCode}`;
+          $("updateBanner").classList.remove("hidden");
+          $("updateModalVersion").textContent = `الإصدار ${remote.versionName || ""} (Build ${remoteCode})`;
+          $("updateModalChangelog").textContent = remote.changelog || remote.releaseNotes || "تحسينات وإضافات جديدة في التطبيق.";
+          $("laterUpdateBtn").classList.toggle("hidden", !!remote.forceUpdate);
+          $("closeUpdateModalBtn").classList.toggle("hidden", !!remote.forceUpdate);
+          if (manual || remote.forceUpdate) openModal("updateModal");
+          return;
+        }
+        if (isLocalFallback && remoteCode <= state.installedVersionCode) {
+          $("updateBanner").classList.add("hidden");
+          if (manual) showToast("أنت على أحدث إصدار بالفعل");
+          return;
+        }
+      } catch (_) {}
     }
+
+    $("updateBanner").classList.add("hidden");
+    if (manual) showToast("أنت على أحدث إصدار بالفعل");
   }
 
   // -------------------- Data Subscriptions --------------------
