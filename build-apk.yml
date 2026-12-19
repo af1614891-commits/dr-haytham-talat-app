@@ -89,8 +89,8 @@ jobs:
           for p in [pkg_path, res_path / "values", res_path / "xml", assets_path]:
               p.mkdir(parents=True, exist_ok=True)
 
-          # Gradle files
-          (proj / "settings.gradle.kts").write_text(textwrap.dedent('''\
+          # Gradle files (Groovy DSL — avoids org.gradle.kotlin.dsl script compilation / receiver mismatch errors)
+          settings_gradle = textwrap.dedent('''\
               pluginManagement {
                   repositories {
                       google()
@@ -105,87 +105,102 @@ jobs:
                       mavenCentral()
                   }
               }
-              rootProject.name = "DrHaithamTalaatApp"
-              include(":app")
-          '''), encoding="utf-8")
+              rootProject.name = 'DrHaithamTalaatApp'
+              include ':app'
+          ''')
+          (proj / "settings.gradle").write_text(settings_gradle, encoding="utf-8")
 
-          (proj / "build.gradle.kts").write_text(textwrap.dedent('''\
+          root_build_gradle = textwrap.dedent('''\
               plugins {
-                  id("com.android.application") version "8.7.2" apply false
-                  id("org.jetbrains.kotlin.android") version "2.0.21" apply false
+                  id 'com.android.application' version '8.7.2' apply false
+                  id 'org.jetbrains.kotlin.android' version '2.0.21' apply false
               }
-          '''), encoding="utf-8")
+          ''')
+          (proj / "build.gradle").write_text(root_build_gradle, encoding="utf-8")
 
-          (proj / "gradle.properties").write_text(textwrap.dedent('''\
+          gradle_props = textwrap.dedent('''\
               org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
               android.useAndroidX=true
               android.nonTransitiveRClass=true
               kotlin.code.style=official
-          '''), encoding="utf-8")
+          ''')
+          (proj / "gradle.properties").write_text(gradle_props, encoding="utf-8")
 
-          (proj / "app/build.gradle.kts").write_text(textwrap.dedent(f'''\
-              import java.io.File
+          app_build_template = textwrap.dedent('''\
+              plugins {
+                  id 'com.android.application'
+                  id 'org.jetbrains.kotlin.android'
+              }
 
-              plugins {{
-                  id("com.android.application")
-                  id("org.jetbrains.kotlin.android")
-              }}
+              def ksPath = System.getenv('KEYSTORE_PATH')
+              def ksPass = System.getenv('KEYSTORE_PASSWORD')
+              def kAlias = System.getenv('KEY_ALIAS')
+              def kPass = System.getenv('KEY_PASSWORD')
+              def hasPersistentKeystore = (
+                  ksPath != null && !ksPath.trim().isEmpty() &&
+                  new File(ksPath).exists() &&
+                  ksPass != null && !ksPass.trim().isEmpty() &&
+                  kAlias != null && !kAlias.trim().isEmpty() &&
+                  kPass != null && !kPass.trim().isEmpty()
+              )
 
-              android {{
-                  namespace = "{app_id}"
-                  compileSdk = 35
+              android {
+                  namespace '__APP_ID__'
+                  compileSdk 35
 
-                  defaultConfig {{
-                      applicationId = "{app_id}"
-                      minSdk = 24
-                      targetSdk = 35
-                      versionCode = {version_code}
-                      versionName = "{version_name}"
-                  }}
+                  defaultConfig {
+                      applicationId '__APP_ID__'
+                      minSdk 24
+                      targetSdk 35
+                      versionCode __VERSION_CODE__
+                      versionName '__VERSION_NAME__'
+                  }
 
-                  signingConfigs {{
-                      create("persistent") {{
-                          val ksPath = System.getenv("KEYSTORE_PATH")
-                          val ksPass = System.getenv("KEYSTORE_PASSWORD")
-                          val kAlias = System.getenv("KEY_ALIAS")
-                          val kPass = System.getenv("KEY_PASSWORD")
-                          if (!ksPath.isNullOrBlank() && File(ksPath).exists() && !ksPass.isNullOrBlank() && !kAlias.isNullOrBlank() && !kPass.isNullOrBlank()) {{
-                              storeFile = File(ksPath)
-                              storePassword = ksPass
-                              keyAlias = kAlias
-                              keyPassword = kPass
-                          }}
-                      }}
-                  }}
+                  signingConfigs {
+                      if (hasPersistentKeystore) {
+                          create('persistent') {
+                              storeFile file(ksPath)
+                              storePassword ksPass
+                              keyAlias kAlias
+                              keyPassword kPass
+                          }
+                      }
+                  }
 
-                  buildTypes {{
-                      getByName("release") {{
-                          isMinifyEnabled = false
-                          val ksPath = System.getenv("KEYSTORE_PATH")
-                          if (!ksPath.isNullOrBlank() && File(ksPath).exists()) {{
-                              signingConfig = signingConfigs.getByName("persistent")
-                          }} else {{
-                              signingConfig = signingConfigs.getByName("debug")
-                          }}
-                      }}
-                  }}
+                  buildTypes {
+                      release {
+                          minifyEnabled false
+                          if (hasPersistentKeystore) {
+                              signingConfig signingConfigs.getByName('persistent')
+                          } else {
+                              signingConfig signingConfigs.getByName('debug')
+                          }
+                      }
+                  }
 
-                  compileOptions {{
-                      sourceCompatibility = JavaVersion.VERSION_17
-                      targetCompatibility = JavaVersion.VERSION_17
-                  }}
+                  compileOptions {
+                      sourceCompatibility JavaVersion.VERSION_17
+                      targetCompatibility JavaVersion.VERSION_17
+                  }
 
-                  kotlinOptions {{
-                      jvmTarget = "17"
-                  }}
-              }}
+                  kotlinOptions {
+                      jvmTarget = '17'
+                  }
+              }
 
-              dependencies {{
-                  implementation("androidx.core:core-ktx:1.15.0")
-                  implementation("androidx.appcompat:appcompat:1.7.0")
-                  implementation("androidx.webkit:webkit:1.12.1")
-              }}
-          '''), encoding="utf-8")
+              dependencies {
+                  implementation 'androidx.core:core-ktx:1.15.0'
+                  implementation 'androidx.appcompat:appcompat:1.7.0'
+                  implementation 'androidx.webkit:webkit:1.12.1'
+              }
+          ''')
+          app_build_gradle = (
+              app_build_template
+              .replace("__APP_ID__", app_id)
+              .replace("__VERSION_CODE__", str(version_code))
+              .replace("__VERSION_NAME__", version_name)
+          )
+          (proj / "app/build.gradle").write_text(app_build_gradle, encoding="utf-8")
 
           # AndroidManifest.xml & MainActivity.kt (supports custom applicationId)
           shutil.copyfile(root / "AndroidManifest.xml", proj / "app/src/main/AndroidManifest.xml")
@@ -320,7 +335,12 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: gradle assembleRelease --no-daemon
+        run: |
+          echo "=== Verifying Gradle config files ==="
+          ls -la
+          cat settings.gradle
+          echo "=== Running Gradle build ==="
+          gradle assembleRelease --no-daemon --stacktrace
 
       - name: Prepare Release APK Artifact
         run: |
