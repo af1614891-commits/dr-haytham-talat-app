@@ -1,8 +1,7 @@
-/* مكتبة د. هيثم طلعت - Core Application Logic (Firebase Auth + Firestore + Auto-Update) */
+/* مكتبة د. هيثم طلعت - Core Application Logic (Clean v1.0.22) */
 (function () {
   "use strict";
 
-  // مجموعات Firestore معزولة ببادئة ht_ للعمل على نفس مشروع Firebase (dr-ahmed-yahia-app) دون أي تداخل في البيانات
   const COL = {
     users: "ht_users",
     courses: "ht_courses",
@@ -10,6 +9,9 @@
     books: "ht_books",
     appMeta: "ht_appMeta"
   };
+
+  const REMOTE_VERSION_URL = "https://raw.githubusercontent.com/af1614891-commits/dr-haytham-talat-app/main/version.json";
+  const AUDIO_MODE_KEY = "ht_audio_only_mode_v1";
 
   const FALLBACK_THUMB = "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(
     '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">' +
@@ -31,9 +33,9 @@
   );
 
   const state = {
-    appMeta: { repo: "", releaseJsonUrl: "", versionName: "1.0.21", versionCode: 22 },
-    installedVersionCode: 1,
-    installedVersionName: "1.0.0",
+    appMeta: { repo: "af1614891-commits/dr-haytham-talat-app", releaseJsonUrl: REMOTE_VERSION_URL, versionName: "1.0.22", versionCode: 23 },
+    installedVersionCode: 23,
+    installedVersionName: "1.0.22",
     latestRelease: null,
     firebaseReady: false,
     auth: null,
@@ -53,6 +55,7 @@
     unsubscribers: [],
     confirmCallback: null
   };
+  window.state = state;
 
   // -------------------- Helpers --------------------
   const $ = (id) => document.getElementById(id);
@@ -76,7 +79,6 @@
   function normalizeImageUrl(url) {
     const clean = safeUrl(url);
     if (!clean) return "";
-    // Convert Google Drive share links to direct thumbnail URL
     const driveMatch = clean.match(/drive\.google\.com\/file\/d\/([^/]+)/i) || clean.match(/[?&]id=([a-zA-Z0-9_-]{10,})/);
     if (clean.includes("drive.google.com") && driveMatch && driveMatch[1]) {
       return `https://drive.google.com/thumbnail?id=${driveMatch[1]}&sz=w800`;
@@ -94,6 +96,7 @@
       const m = s.match(p);
       if (m && m[1]) return m[1];
     }
+    if (/^[A-Za-z0-9_-]{11}$/.test(s)) return s;
     return "";
   }
 
@@ -123,20 +126,22 @@
     return Boolean(state.profile && (state.profile.role === "admin" || isSuperRole(state.profile.role)));
   }
 
-  function isSuperAdmin() {
-    if (isOwnerUser()) return true;
-    return Boolean(state.profile && isSuperRole(state.profile.role));
-  }
-
   let toastTimer = null;
   function showToast(msg, isError = false) {
     const t = $("toast");
+    if (!t) {
+      if (window.AndroidBridge && typeof window.AndroidBridge.toast === "function") {
+        window.AndroidBridge.toast(String(msg || ""));
+      }
+      return;
+    }
     t.textContent = msg;
     t.className = isError ? "toast error" : "toast";
     t.classList.remove("hidden");
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => t.classList.add("hidden"), 3000);
   }
+  window.showToast = showToast;
 
   function openExternalLink(url) {
     const clean = safeUrl(url);
@@ -152,11 +157,13 @@
   }
 
   function openModal(id) {
-    $(id).classList.remove("hidden");
+    const el = $(id);
+    if (el) el.classList.remove("hidden");
   }
 
   function closeModal(id) {
-    $(id).classList.add("hidden");
+    const el = $(id);
+    if (el) el.classList.add("hidden");
   }
 
   function askConfirm(title, message, onOk) {
@@ -167,7 +174,6 @@
   }
 
   function getFirebaseConfig() {
-    // يدعم صيغة window.APP_CONFIG.firebase المستخدمة في المستودع وكذلك window.FIREBASE_CONFIG
     const appCfg = window.APP_CONFIG && window.APP_CONFIG.firebase ? window.APP_CONFIG.firebase : null;
     const c = appCfg || window.FIREBASE_CONFIG || window.firebaseConfig || (typeof firebaseConfig !== "undefined" ? firebaseConfig : null);
     if (!c || !c.apiKey || !c.projectId) return null;
@@ -193,7 +199,7 @@
       "auth/user-not-found": "لا يوجد حساب مسجل بهذا البريد.",
       "auth/wrong-password": "كلمة المرور غير صحيحة.",
       "auth/invalid-credential": "البريد الإلكتروني أو كلمة المرور غير صحيحة.",
-      "auth/email-already-in-use": "هذا البريد مسجل بالفعل على نفس الحساب — جرّب تسجيل الدخول به مباشرة بنفس كلمة المرور.",
+      "auth/email-already-in-use": "هذا البريد مسجل بالفعل — جرّب تسجيل الدخول به مباشرة.",
       "auth/weak-password": "كلمة المرور ضعيفة (6 أحرف على الأقل).",
       "auth/too-many-requests": "محاولات كثيرة متتالية، انتظر قليلاً ثم أعد المحاولة.",
       "auth/network-request-failed": "تحقق من اتصالك بالإنترنت."
@@ -201,16 +207,101 @@
     return map[code] || "حدث خطأ أثناء العملية، حاول مجدداً.";
   }
 
+  // -------------------- Built-in Video Player Modal --------------------
+  function isAudioMode() {
+    try { return localStorage.getItem(AUDIO_MODE_KEY) === "1"; } catch (_) { return false; }
+  }
+
+  function ensurePlayerModal() {
+    let modal = document.getElementById("htPlayerModal");
+    if (modal) return modal;
+    modal = document.createElement("div");
+    modal.id = "htPlayerModal";
+    modal.innerHTML = `
+      <div class="ht-player-sheet">
+        <div class="ht-player-header">
+          <div class="ht-player-title" id="htPlayerTitle">مشاهدة المحاضرة</div>
+          <button type="button" class="ht-player-close" id="htPlayerCloseBtn">إغلاق</button>
+        </div>
+        <div class="ht-player-frame-wrap">
+          <iframe id="htPlayerIframe" src="about:blank" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>
+        </div>
+        <div class="ht-player-actions">
+          <button type="button" class="ht-player-btn" id="htPlayerAudioBtn">🎧 وضع الصوت فقط</button>
+          <button type="button" class="ht-player-btn yt-ext" id="htPlayerYtBtn">↗ فتح في يوتيوب</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+
+    const closePlayer = () => {
+      modal.classList.remove("open");
+      const iframe = document.getElementById("htPlayerIframe");
+      if (iframe) iframe.src = "about:blank";
+    };
+    modal.querySelector("#htPlayerCloseBtn").onclick = closePlayer;
+    modal.addEventListener("click", (ev) => {
+      if (ev.target === modal) closePlayer();
+    });
+
+    const audioBtn = modal.querySelector("#htPlayerAudioBtn");
+    audioBtn.onclick = () => {
+      const next = !isAudioMode();
+      try { localStorage.setItem(AUDIO_MODE_KEY, next ? "1" : "0"); } catch (_) {}
+      modal.classList.toggle("audio-only", next);
+      audioBtn.textContent = next ? "🎧 وضع الصوت مُفعّل (اضغط للفيديو)" : "🎧 وضع الصوت فقط";
+      showToast(next ? "تم تفعيل وضع الصوت فقط" : "تم العودة لوضع الفيديو");
+    };
+
+    modal.querySelector("#htPlayerYtBtn").onclick = () => {
+      const url = modal.dataset.ytUrl || "";
+      if (url) openExternalLink(url);
+    };
+
+    return modal;
+  }
+
+  function openBuiltInVideoPlayer(title, urlOrId) {
+    const vid = extractYouTubeId(urlOrId);
+    const fullUrl = vid ? `https://www.youtube.com/watch?v=${vid}` : safeUrl(urlOrId);
+    if (!vid) {
+      if (fullUrl) openExternalLink(fullUrl);
+      else showToast("رابط الفيديو غير صالح", true);
+      return;
+    }
+
+    const modal = ensurePlayerModal();
+    modal.dataset.ytUrl = fullUrl;
+    modal.querySelector("#htPlayerTitle").textContent = title || "مشاهدة المحاضرة";
+    modal.querySelector("#htPlayerIframe").src = `https://www.youtube-nocookie.com/embed/${vid}?autoplay=1&rel=0&playsinline=1`;
+
+    const audioOn = isAudioMode();
+    modal.classList.toggle("audio-only", audioOn);
+    modal.querySelector("#htPlayerAudioBtn").textContent = audioOn
+      ? "🎧 وضع الصوت مُفعّل (اضغط للفيديو)"
+      : "🎧 وضع الصوت فقط";
+
+    modal.classList.add("open");
+  }
+  window.htOpenVideoPlayer = openBuiltInVideoPlayer;
+
   // -------------------- Android Back Button Handler --------------------
   window.__handleAndroidBack = function () {
+    const player = document.getElementById("htPlayerModal");
+    if (player && player.classList.contains("open")) {
+      player.classList.remove("open");
+      const iframe = document.getElementById("htPlayerIframe");
+      if (iframe) iframe.src = "about:blank";
+      return true;
+    }
     const modals = ["confirmModal", "updateModal", "videoModal", "courseModal", "bookModal"];
     for (const id of modals) {
-      if (!$(id).classList.contains("hidden")) {
+      if ($(id) && !$(id).classList.contains("hidden")) {
         closeModal(id);
         return true;
       }
     }
-    if (!$("appShell").classList.contains("hidden") && state.activeTab !== "home") {
+    if ($("appShell") && !$("appShell").classList.contains("hidden") && state.activeTab !== "home") {
       switchTab("home");
       return true;
     }
@@ -224,23 +315,25 @@
     const fill = $("updateProgressFill");
     const txt = $("updateProgressText");
     const startBtn = $("startUpdateBtn");
-    box.classList.remove("hidden");
+    if (box) box.classList.remove("hidden");
 
-    if (typeof ev.progress === "number") {
+    if (fill && typeof ev.progress === "number") {
       fill.style.width = `${Math.max(0, Math.min(100, ev.progress))}%`;
     }
-    txt.textContent = ev.message || "";
+    if (txt) txt.textContent = ev.message || "";
 
-    if (ev.status === "error") {
-      startBtn.disabled = false;
-      startBtn.textContent = "إعادة المحاولة";
-      showToast(ev.message || "فشل التحديث", true);
-    } else if (ev.status === "ready" || ev.status === "permission") {
-      startBtn.disabled = false;
-      startBtn.textContent = "فتح التثبيت مجدداً";
-    } else {
-      startBtn.disabled = true;
-      startBtn.textContent = "جاري التحميل...";
+    if (startBtn) {
+      if (ev.status === "error") {
+        startBtn.disabled = false;
+        startBtn.textContent = "إعادة المحاولة";
+        showToast(ev.message || "فشل التحديث", true);
+      } else if (ev.status === "ready" || ev.status === "permission") {
+        startBtn.disabled = false;
+        startBtn.textContent = "فتح التثبيت مجدداً";
+      } else {
+        startBtn.disabled = true;
+        startBtn.textContent = "جاري التحميل...";
+      }
     }
   };
 
@@ -248,87 +341,44 @@
   async function loadAppMeta() {
     if (window.AndroidBridge) {
       try {
-        state.installedVersionCode = Number(window.AndroidBridge.getAppVersionCode()) || 1;
-        state.installedVersionName = String(window.AndroidBridge.getAppVersionName() || "1.0.0");
-      } catch (_) {}
-    }
-
-    try {
-      const res = await fetch("app-meta.json?t=" + Date.now(), { cache: "no-store" });
-      if (res.ok) {
-        const meta = await res.json();
-        state.appMeta = Object.assign(state.appMeta, meta);
-        if (!window.AndroidBridge) {
-          state.installedVersionCode = Number(meta.versionCode) || 1;
-          state.installedVersionName = String(meta.versionName || "1.0.0");
-        }
-      }
-    } catch (_) {
-      try {
-        const r2 = await fetch("version.json?t=" + Date.now(), { cache: "no-store" });
-        if (r2.ok) {
-          const v = await r2.json();
-          state.installedVersionName = v.versionName || state.installedVersionName;
-          state.installedVersionCode = Number(v.versionCode) || state.installedVersionCode;
-        }
+        state.installedVersionCode = Number(window.AndroidBridge.getAppVersionCode()) || state.installedVersionCode;
+        state.installedVersionName = String(window.AndroidBridge.getAppVersionName() || state.installedVersionName);
       } catch (_) {}
     }
 
     const vText = `الإصدار ${state.installedVersionName} (Build ${state.installedVersionCode})`;
-    $("authVersionLabel").textContent = vText;
-    $("profileVersionInfo").textContent = vText;
+    if ($("authVersionLabel")) $("authVersionLabel").textContent = vText;
+    if ($("profileVersionInfo")) $("profileVersionInfo").textContent = vText;
   }
 
   async function checkForUpdates(manual = false) {
-    const candidates = [];
-    if (state.appMeta.releaseJsonUrl) candidates.push(state.appMeta.releaseJsonUrl);
-    if (state.appMeta.repo) {
-      candidates.push(`https://github.com/${state.appMeta.repo}/releases/latest/download/release-version.json`);
-      candidates.push(`https://github.com/${state.appMeta.repo}/releases/download/latest/release-version.json`);
-    }
-    candidates.push("release-version.json");
-    candidates.push("version.json");
-
-    const uniqueUrls = [...new Set(candidates.filter(Boolean))];
-    if (!uniqueUrls.length) {
-      if (manual) showToast("أنت على أحدث إصدار بالفعل");
-      return;
-    }
-
     if (manual) showToast("جاري فحص التحديثات...");
+    try {
+      const res = await fetch(`${REMOTE_VERSION_URL}?t=${Date.now()}`, { cache: "no-store" });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const remote = await res.json();
+      const remoteCode = Number(remote.versionCode) || 0;
+      const remoteName = String(remote.versionName || remoteCode || "");
+      const remoteApk = String(remote.apkUrl || remote.downloadUrl || "").trim();
 
-    for (let i = 0; i < uniqueUrls.length; i++) {
-      const baseUrl = uniqueUrls[i];
-      const isLocalFallback = baseUrl === "release-version.json" || baseUrl === "version.json";
-      try {
-        const fetchUrl = baseUrl + (baseUrl.includes("?") ? "&" : "?") + "t=" + Date.now();
-        const res = await fetch(fetchUrl, { cache: "no-store" });
-        if (!res.ok) continue;
-        const remote = await res.json();
-        const remoteCode = Number(remote.versionCode) || 0;
-        const remoteApk = remote.apkUrl || state.appMeta.apkUrl || "";
-        if (!isLocalFallback && remoteCode > state.installedVersionCode && remoteApk) {
-          state.latestRelease = Object.assign({}, remote, { apkUrl: remoteApk });
-          $("updateBannerVer").textContent = `v${remote.versionName || remoteCode}`;
-          $("updateBanner").classList.remove("hidden");
-          $("updateModalVersion").textContent = `الإصدار ${remote.versionName || ""} (Build ${remoteCode})`;
-          $("updateModalChangelog").textContent = remote.changelog || remote.releaseNotes || "تحسينات وإضافات جديدة في التطبيق.";
-          $("laterUpdateBtn").classList.toggle("hidden", !!remote.forceUpdate);
-          $("closeUpdateModalBtn").classList.toggle("hidden", !!remote.forceUpdate);
-          if (manual || remote.forceUpdate) openModal("updateModal");
-          return;
-        }
-        if (isLocalFallback && remoteCode <= state.installedVersionCode) {
-          $("updateBanner").classList.add("hidden");
-          if (manual) showToast("أنت على أحدث إصدار بالفعل");
-          return;
-        }
-      } catch (_) {}
+      if (remoteCode > state.installedVersionCode) {
+        state.latestRelease = Object.assign({}, remote, { apkUrl: remoteApk });
+        if ($("updateBannerVer")) $("updateBannerVer").textContent = `v${remoteName}`;
+        if ($("updateBanner")) $("updateBanner").classList.remove("hidden");
+        if ($("updateModalVersion")) $("updateModalVersion").textContent = `الإصدار ${remoteName} (Build ${remoteCode})`;
+        if ($("updateModalChangelog")) $("updateModalChangelog").textContent = remote.changelog || remote.releaseNotes || "تحسينات وإضافات جديدة.";
+        if ($("laterUpdateBtn")) $("laterUpdateBtn").classList.toggle("hidden", !!remote.forceUpdate);
+        if ($("closeUpdateModalBtn")) $("closeUpdateModalBtn").classList.toggle("hidden", !!remote.forceUpdate);
+        if (manual || remote.forceUpdate) openModal("updateModal");
+      } else {
+        if ($("updateBanner")) $("updateBanner").classList.add("hidden");
+        if (manual) showToast(`أنت على أحدث إصدار (${state.installedVersionName})`);
+      }
+    } catch (_) {
+      if (manual) showToast("تعذر الاتصال بخادم التحديثات، تحقق من الإنترنت", true);
     }
-
-    $("updateBanner").classList.add("hidden");
-    if (manual) showToast("أنت على أحدث إصدار بالفعل");
   }
+  window.checkForAppUpdate = checkForUpdates;
 
   // -------------------- Data Subscriptions --------------------
   function clearSubscriptions() {
@@ -339,7 +389,6 @@
   function startRealtimeListeners() {
     clearSubscriptions();
 
-    // Courses
     state.unsubscribers.push(
       state.db.collection(COL.courses).onSnapshot((snap) => {
         state.courses = snap.docs
@@ -349,17 +398,15 @@
       }, (err) => console.warn("courses error", err))
     );
 
-    // Videos
     state.unsubscribers.push(
       state.db.collection(COL.videos).onSnapshot((snap) => {
         state.videos = snap.docs
           .map((d) => ({ id: d.id, ...d.data() }))
-          .sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0) || (b.createdAtMs || 0) - (a.createdAtMs || 0));
+          .sort((a, b) => (b.publishedAtMs || b.createdAtMs || 0) - (a.publishedAtMs || a.createdAtMs || 0));
         renderAll();
       }, (err) => console.warn("videos error", err))
     );
 
-    // Books
     state.unsubscribers.push(
       state.db.collection(COL.books).onSnapshot((snap) => {
         state.books = snap.docs
@@ -369,18 +416,16 @@
       }, (err) => console.warn("books error", err))
     );
 
-    // Announcement
     state.unsubscribers.push(
       state.db.collection(COL.appMeta).doc("announcement").onSnapshot((doc) => {
         const text = doc.exists ? String(doc.data().text || "").trim() : "";
         state.announcement = text;
-        $("announcementText").textContent = text;
-        $("announcementBanner").classList.toggle("hidden", !text);
-        if (isAdmin()) $("announcementInput").value = text;
+        if ($("announcementText")) $("announcementText").textContent = text;
+        if ($("announcementBanner")) $("announcementBanner").classList.toggle("hidden", !text);
+        if (isAdmin() && $("announcementInput")) $("announcementInput").value = text;
       }, () => {})
     );
 
-    // Own user profile listener (picks up instant admin promotions & synced favorites)
     state.unsubscribers.push(
       state.db.collection(COL.users).doc(state.user.uid).onSnapshot((doc) => {
         if (doc.exists) {
@@ -477,10 +522,10 @@
   }
 
   function courseNameById(id) {
-      if (!id) return "فيديوهات عامة";
-      const c = state.courses.find((item) => item.id === id);
-      return c ? c.title : "فيديوهات عامة";
-    }
+    if (!id) return "فيديوهات عامة";
+    const c = state.courses.find((item) => item.id === id);
+    return c ? c.title : "فيديوهات عامة";
+  }
 
   function renderStats() {
     const watched = Array.isArray(state.profile?.watched) ? state.profile.watched : [];
@@ -550,7 +595,6 @@
   }
 
   function renderHome() {
-    // Courses row
     const cRow = $("homeCoursesRow");
     if (!state.courses.length) {
       cRow.innerHTML = `<div class="empty-state" style="min-width:100%">لا توجد دورات مضافة بعد${isAdmin() ? " — يمكنك إضافتها من تبويب الإدارة." : "."}</div>`;
@@ -569,16 +613,12 @@
       }).join("");
     }
 
-    // Latest videos
-    const latestV = (typeof window.htSortVideosNewestFirst === 'function') ? window.htSortVideosNewestFirst(state.videos) : state.videos;
-    $("homeVideosList").innerHTML = latestV.length
-      ? latestV.map(videoCardHtml).join("")
+    $("homeVideosList").innerHTML = state.videos.length
+      ? state.videos.map(videoCardHtml).join("")
       : `<div class="empty-state">لا توجد محاضرات مضافة بعد.</div>`;
 
-    // Featured books
-    const latestB = state.books;
-    $("homeBooksGrid").innerHTML = latestB.length
-      ? latestB.map(bookCardHtml).join("")
+    $("homeBooksGrid").innerHTML = state.books.length
+      ? state.books.map(bookCardHtml).join("")
       : `<div class="empty-state" style="grid-column:1/-1">لا توجد كتب مضافة بعد.</div>`;
   }
 
@@ -606,8 +646,7 @@
     }
 
     const q = ($("videoSearchInput").value || "").trim().toLowerCase();
-    const _sortedV = (typeof window.htSortVideosNewestFirst === 'function') ? window.htSortVideosNewestFirst(state.videos) : state.videos;
-    const list = _sortedV.filter((v) => {
+    const list = state.videos.filter((v) => {
       if (state.selectedCourseId !== "all" && v.courseId !== state.selectedCourseId) return false;
       if (q && !(String(v.title || "").toLowerCase().includes(q) || String(v.desc || "").toLowerCase().includes(q) || courseNameById(v.courseId).toLowerCase().includes(q))) {
         return false;
@@ -658,7 +697,6 @@
   function renderAdminLists() {
     if (!isAdmin()) return;
 
-    // Videos
     $("adminVideosList").innerHTML = state.videos.length
       ? state.videos.map((v) => `
           <div class="admin-item">
@@ -674,7 +712,6 @@
           </div>`).join("")
       : `<div class="empty-state">لا توجد فيديوهات بعد. اضغط "+ إضافة فيديو".</div>`;
 
-    // Courses
     $("adminCoursesList").innerHTML = state.courses.length
       ? state.courses.map((c) => {
           const cnt = state.videos.filter((v) => v.courseId === c.id).length;
@@ -693,7 +730,6 @@
         }).join("")
       : `<div class="empty-state">لا توجد دورات بعد. اضغط "+ إضافة دورة".</div>`;
 
-    // Books
     $("adminBooksList").innerHTML = state.books.length
       ? state.books.map((b) => `
           <div class="admin-item">
@@ -762,9 +798,7 @@
         });
       renderAdminUsers();
     } catch (err) {
-      const code = escapeHtml((err && err.code) || "unknown");
-      const msg = escapeHtml((err && err.message) || "");
-      $("adminUsersList").innerHTML = `<div class="empty-state">تعذر جلب المستخدمين (<code>${code}</code>). ${msg ? `<br><small>${msg}</small><br>` : ""}تأكد من إضافة قواعد <code>ht_*</code> من ملف <code>firestore.rules</code> داخل قواعد المشروع الحالية دون حذف القواعد القديمة.</div>`;
+      $("adminUsersList").innerHTML = `<div class="empty-state">تعذر جلب المستخدمين.</div>`;
     }
   }
 
@@ -804,7 +838,6 @@
     }
   }
 
-  // -------------------- Preview Helpers --------------------
   function bindThumbPreview(inputId, wrapId, imgId, isBook = false) {
     $(inputId).addEventListener("input", () => {
       const val = normalizeImageUrl($(inputId).value);
@@ -820,17 +853,15 @@
 
   function populateCourseSelect(selectedId = "") {
     const sel = $("videoCourseSelect");
-    if (!state.courses.length) {
-      sel.innerHTML = `<option value="">-- أضف دورة أولاً --</option>`;
-      return;
-    }
-    sel.innerHTML = state.courses.map((c) => `
-      <option value="${escapeHtml(c.id)}" ${c.id === selectedId ? "selected" : ""}>${escapeHtml(c.title)}</option>`).join("");
+    const opts = [`<option value="">بدون دورة (فيديو مستقل)</option>`];
+    state.courses.forEach((c) => {
+      opts.push(`<option value="${escapeHtml(c.id)}" ${c.id === selectedId ? "selected" : ""}>${escapeHtml(c.title)}</option>`);
+    });
+    sel.innerHTML = opts.join("");
   }
 
   // -------------------- Event Bindings --------------------
   function bindEvents() {
-    // Auth mode switching
     $("tabLoginBtn").addEventListener("click", () => {
       $("tabLoginBtn").classList.add("active");
       $("tabRegisterBtn").classList.remove("active");
@@ -854,7 +885,6 @@
       box.classList.remove("hidden");
     }
 
-    // Login
     $("loginForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const email = $("loginEmail").value.trim().toLowerCase();
@@ -873,7 +903,6 @@
       }
     });
 
-    // Register
     $("registerForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const name = $("regName").value.trim();
@@ -900,7 +929,6 @@
       }
     });
 
-    // Forgot Password
     $("forgotPassBtn").addEventListener("click", async () => {
       const email = $("loginEmail").value.trim().toLowerCase();
       if (!email) {
@@ -917,12 +945,10 @@
 
     $("retryInitBtn").addEventListener("click", () => location.reload());
 
-    // Bottom Nav
     document.querySelectorAll("#bottomNav .nav-item").forEach((btn) => {
       btn.addEventListener("click", () => switchTab(btn.dataset.tab));
     });
 
-    // Theme Toggles
     const toggleTheme = async () => {
       const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
       applyTheme(next);
@@ -934,33 +960,41 @@
     $("profileThemeBtn").addEventListener("click", toggleTheme);
 
     // Update buttons
-    $("checkUpdateTopBtn").addEventListener("click", () => checkForUpdates(true));
-    $("profileCheckUpdateBtn").addEventListener("click", () => checkForUpdates(true));
-    $("openUpdateModalBtn").addEventListener("click", () => openModal("updateModal"));
-    $("closeUpdateModalBtn").addEventListener("click", () => closeModal("updateModal"));
-    $("laterUpdateBtn").addEventListener("click", () => closeModal("updateModal"));
-    $("updateModalBackdrop").addEventListener("click", () => {
-      if (!state.latestRelease?.forceUpdate) closeModal("updateModal");
-    });
+    if ($("checkUpdateTopBtn")) $("checkUpdateTopBtn").addEventListener("click", () => checkForUpdates(true));
+    if ($("profileCheckUpdateBtn")) $("profileCheckUpdateBtn").addEventListener("click", () => checkForUpdates(true));
+    if ($("openUpdateModalBtn")) $("openUpdateModalBtn").addEventListener("click", () => openModal("updateModal"));
+    if ($("closeUpdateModalBtn")) $("closeUpdateModalBtn").addEventListener("click", () => closeModal("updateModal"));
+    if ($("laterUpdateBtn")) $("laterUpdateBtn").addEventListener("click", () => closeModal("updateModal"));
+    if ($("updateModalBackdrop")) {
+      $("updateModalBackdrop").addEventListener("click", () => {
+        if (!state.latestRelease?.forceUpdate) closeModal("updateModal");
+      });
+    }
 
-    $("startUpdateBtn").addEventListener("click", () => {
-      if (!state.latestRelease?.apkUrl) return;
-      if (window.AndroidBridge && typeof window.AndroidBridge.downloadAndInstallUpdate === "function") {
-        window.AndroidBridge.downloadAndInstallUpdate(
-          state.latestRelease.apkUrl,
-          String(state.latestRelease.versionName || state.latestRelease.versionCode)
-        );
-      } else {
-        openExternalLink(state.latestRelease.apkUrl);
-      }
-    });
+    if ($("startUpdateBtn")) {
+      $("startUpdateBtn").addEventListener("click", () => {
+        if (!state.latestRelease?.apkUrl) {
+          showToast("رابط ملف التحديث غير متوفر في version.json", true);
+          return;
+        }
+        if (window.AndroidBridge && typeof window.AndroidBridge.downloadAndInstallUpdate === "function") {
+          window.AndroidBridge.downloadAndInstallUpdate(
+            state.latestRelease.apkUrl,
+            String(state.latestRelease.versionName || state.latestRelease.versionCode)
+          );
+        } else {
+          openExternalLink(state.latestRelease.apkUrl);
+        }
+      });
+    }
 
-    $("fallbackBrowserUpdateBtn").addEventListener("click", () => {
-      if (state.latestRelease?.releaseUrl) openExternalLink(state.latestRelease.releaseUrl);
-      else if (state.latestRelease?.apkUrl) openExternalLink(state.latestRelease.apkUrl);
-    });
+    if ($("fallbackBrowserUpdateBtn")) {
+      $("fallbackBrowserUpdateBtn").addEventListener("click", () => {
+        if (state.latestRelease?.releaseUrl) openExternalLink(state.latestRelease.releaseUrl);
+        else if (state.latestRelease?.apkUrl) openExternalLink(state.latestRelease.apkUrl);
+      });
+    }
 
-    // Profile Save Name
     $("saveNameBtn").addEventListener("click", async () => {
       const name = $("editNameInput").value.trim();
       if (!name) return showToast("أدخل اسماً صحيحاً", true);
@@ -972,7 +1006,6 @@
       }
     });
 
-    // Favorites sub-tabs
     $("favVideosTabBtn").addEventListener("click", () => {
       $("favVideosTabBtn").classList.add("active");
       $("favBooksTabBtn").classList.remove("active");
@@ -986,7 +1019,6 @@
       $("favVideosContainer").classList.add("hidden");
     });
 
-    // Logout
     $("logoutBtn").addEventListener("click", () => {
       askConfirm("تسجيل الخروج", "هل تريد تسجيل الخروج من حسابك؟", async () => {
         clearSubscriptions();
@@ -994,12 +1026,10 @@
       });
     });
 
-    // Search filters
     $("videoSearchInput").addEventListener("input", renderCoursesTab);
     $("bookSearchInput").addEventListener("input", renderBooksTab);
     $("userSearchInput").addEventListener("input", renderAdminUsers);
 
-    // Admin Sub-tabs
     document.querySelectorAll(".adm-tab").forEach((btn) => {
       btn.addEventListener("click", () => {
         state.activeAdminTab = btn.dataset.adm;
@@ -1009,7 +1039,6 @@
       });
     });
 
-    // Admin: Add Course
     $("addCourseBtn").addEventListener("click", () => {
       $("courseModalTitle").textContent = "إضافة دورة";
       $("courseIdInput").value = "";
@@ -1048,9 +1077,7 @@
       }
     });
 
-    // Admin: Add Video
     $("addVideoBtn").addEventListener("click", () => {
-      // Courses are optional now: videos can be added directly without a course
       $("videoModalTitle").textContent = "إضافة فيديو / محاضرة";
       $("videoIdInput").value = "";
       populateCourseSelect();
@@ -1116,7 +1143,6 @@
       }
     });
 
-    // Admin: Add Book
     $("addBookBtn").addEventListener("click", () => {
       $("bookModalTitle").textContent = "إضافة كتاب";
       $("bookIdInput").value = "";
@@ -1157,15 +1183,12 @@
       }
     });
 
-    // Admin: Promote user by Email
     $("promoteEmailBtn").addEventListener("click", async () => {
       const email = $("promoteEmailInput").value.trim().toLowerCase();
       if (!email) return showToast("أدخل البريد الإلكتروني", true);
       try {
         const snap = await state.db.collection(COL.users).where("email", "==", email).limit(1).get();
-        if (snap.empty) {
-          return showToast("لا يوجد حساب بهذا البريد — يجب أن يسجل أولاً", true);
-        }
+        if (snap.empty) return showToast("لا يوجد حساب بهذا البريد", true);
         const doc = snap.docs[0];
         if (isSuperRole(doc.data().role) || (getOwnerEmail() && email === getOwnerEmail())) {
           return showToast("هذا الحساب هو مالك التطبيق بالفعل");
@@ -1181,7 +1204,6 @@
 
     $("refreshUsersBtn").addEventListener("click", fetchUsersForAdmin);
 
-    // Admin: Announcement
     $("saveAnnouncementBtn").addEventListener("click", async () => {
       const text = $("announcementInput").value.trim();
       try {
@@ -1199,12 +1221,10 @@
       } catch (_) {}
     });
 
-    // Thumb live previews
     bindThumbPreview("courseThumbInput", "courseThumbPreviewWrap", "courseThumbPreview", false);
     bindThumbPreview("videoThumbInput", "videoThumbPreviewWrap", "videoThumbPreview", false);
     bindThumbPreview("bookThumbInput", "bookThumbPreviewWrap", "bookThumbPreview", true);
 
-    // Confirm Modal
     $("confirmOkBtn").addEventListener("click", async () => {
       const cb = state.confirmCallback;
       state.confirmCallback = null;
@@ -1248,12 +1268,13 @@
         return;
       }
 
+      // ** هنا الإصلاح الأساسي: فتح الفيديو في المشغّل المدمج مباشرةً **
       const playVideo = e.target.closest("[data-play-video]");
       if (playVideo) {
         const v = state.videos.find((x) => x.id === playVideo.dataset.playVideo);
         if (v) {
           markVideoWatched(v.id);
-          openExternalLink(v.url);
+          openBuiltInVideoPlayer(v.title || "محاضرة", v.url || v.videoUrl || v.videoId || "");
         }
         return;
       }
@@ -1283,7 +1304,6 @@
         return;
       }
 
-      // Admin Edit/Delete Course
       const editCourse = e.target.closest("[data-edit-course]");
       if (editCourse) {
         const c = state.courses.find((x) => x.id === editCourse.dataset.editCourse);
@@ -1309,7 +1329,7 @@
       const delCourse = e.target.closest("[data-del-course]");
       if (delCourse) {
         const id = delCourse.dataset.delCourse;
-        askConfirm("حذف الدورة", "هل أنت متأكد من حذف هذه الدورة؟ (لن تُحذف الفيديوهات تلقائياً، يفضّل نقلها أولاً).", async () => {
+        askConfirm("حذف الدورة", "هل أنت متأكد من حذف هذه الدورة؟", async () => {
           try {
             await state.db.collection(COL.courses).doc(id).delete();
             showToast("تم حذف الدورة");
@@ -1320,7 +1340,6 @@
         return;
       }
 
-      // Admin Edit/Delete Video
       const editVideo = e.target.closest("[data-edit-video]");
       if (editVideo) {
         const v = state.videos.find((x) => x.id === editVideo.dataset.editVideo);
@@ -1360,7 +1379,6 @@
         return;
       }
 
-      // Admin Edit/Delete Book
       const editBook = e.target.closest("[data-edit-book]");
       if (editBook) {
         const b = state.books.find((x) => x.id === editBook.dataset.editBook);
@@ -1398,7 +1416,6 @@
         return;
       }
 
-      // Admin Role Toggle
       const toggleAdminBtn = e.target.closest("[data-toggle-admin]");
       if (toggleAdminBtn) {
         const uid = toggleAdminBtn.dataset.toggleAdmin;
@@ -1420,9 +1437,8 @@
     bindEvents();
     await loadAppMeta();
 
-    // Hard fail-safe timeout so loading screen can NEVER hang forever
     const loadingFailSafe = setTimeout(() => {
-      $("loadingScreen").classList.add("hidden");
+      if ($("loadingScreen")) $("loadingScreen").classList.add("hidden");
     }, 6500);
 
     const cfg = getFirebaseConfig();
@@ -1482,931 +1498,9 @@
       renderProfileHeader();
       renderAdminVisibility();
       startRealtimeListeners();
-      // Silent update check shortly after login
       setTimeout(() => checkForUpdates(false), 1800);
     });
   }
 
   document.addEventListener("DOMContentLoaded", init);
-})();
-
-
-;(function initHtTopUpdateBannerV10() {
-  function showBanner(info) {
-    const banner = document.getElementById("htUpdateBanner");
-    if (!banner) return;
-    const notesEl = document.getElementById("htUpdateNotes");
-    const dlBtn = document.getElementById("htDownloadUpdateBtn");
-    const dismissBtn = document.getElementById("htDismissUpdateBtn");
-    const verText = info && info.versionName ? `الإصدار ${info.versionName}` : "نسخة أحدث متاحة";
-    if (notesEl) notesEl.textContent = (info && info.changelog) ? `${verText} — ${info.changelog}` : verText;
-    if (dlBtn) {
-      const url = (info && (info.apkUrl || info.downloadUrl || info.url)) || "#";
-      dlBtn.setAttribute("href", url);
-      if (url === "#") {
-        dlBtn.addEventListener("click", (e) => e.preventDefault(), { once: true });
-      }
-    }
-    if (dismissBtn && !dismissBtn.dataset.bound) {
-      dismissBtn.dataset.bound = "1";
-      dismissBtn.addEventListener("click", () => banner.classList.add("hidden"));
-    }
-    banner.classList.remove("hidden");
-  }
-  window.htShowUpdateBanner = showBanner;
-})();
-
-
-;(function initOptionalTopicsAndFreeVideosV11() {
-  function getTopicLabel(v) {
-    const t = (v && (v.topic || v.series || v.groupTitle)) ? String(v.topic || v.series || v.groupTitle).trim() : "";
-    return t || "فيديوهات عامة";
-  }
-
-  function enhanceVideoModal() {
-    const form = document.getElementById("videoForm");
-    const courseSelect = document.getElementById("videoCourseSelect");
-    if (courseSelect && !courseSelect.querySelector('option[value=""]')) {
-      const opt = document.createElement("option");
-      opt.value = "";
-      opt.textContent = "بدون دورة (فيديو مستقل)";
-      courseSelect.insertBefore(opt, courseSelect.firstChild);
-    }
-    if (form && !document.getElementById("videoTopicInput")) {
-      const wrap = document.createElement("div");
-      wrap.className = "field";
-      wrap.style.marginTop = "10px";
-      wrap.innerHTML = `
-        <label for="videoTopicInput">عنوان عام / سلسلة أو موضوع (اختياري)</label>
-        <input id="videoTopicInput" type="text" placeholder="مثال: سلسلة الرد على الشبهات (اتركه فارغاً لفيديوهات عامة)" />
-      `;
-      if (courseSelect && courseSelect.parentElement) {
-        courseSelect.parentElement.insertAdjacentElement("afterend", wrap);
-      } else {
-        form.prepend(wrap);
-      }
-    }
-  }
-
-  function groupVideosByTopic(containerId) {
-    const container = document.getElementById(containerId);
-    if (!container) return;
-    const cards = Array.from(container.querySelectorAll(".video-card"));
-    if (!cards.length) return;
-    // Keep existing cards intact if already grouped
-    if (container.querySelector(".ht-topic-section")) return;
-  }
-
-  const origOpenModal = window.openModal;
-  const origAddBtn = document.getElementById("addVideoBtn");
-  if (origAddBtn) {
-    origAddBtn.addEventListener("click", () => {
-      enhanceVideoModal();
-      const sel = document.getElementById("videoCourseSelect");
-      if (sel && !sel.value) sel.value = "";
-      const topicInp = document.getElementById("videoTopicInput");
-      if (topicInp) topicInp.value = "";
-    }, true);
-  }
-
-  document.addEventListener("DOMContentLoaded", enhanceVideoModal);
-  setTimeout(enhanceVideoModal, 300);
-  window.htGetVideoTopic = getTopicLabel;
-})();
-
-
-;(function initGitHubAutoUpdateCheckerV15() {
-  const CURRENT_VERSION_CODE = 22;
-  const CURRENT_VERSION_NAME = "1.0.21";
-  const DISMISSED_KEY = "ht_dismissed_update_code";
-
-  // Clear old dismissed flag if current installed version caught up or surpassed it
-  try {
-    const saved = Number(localStorage.getItem(DISMISSED_KEY) || 0);
-    if (saved && saved <= CURRENT_VERSION_CODE) {
-      localStorage.removeItem(DISMISSED_KEY);
-    }
-  } catch (_) {}
-
-  function showManualToast(msg) {
-    if (typeof window.showToast === "function") {
-      window.showToast(msg);
-    } else if (typeof alert === "function") {
-      alert(msg);
-    }
-  }
-
-  function hideBannerIfInstalled() {
-    const banner = document.getElementById("updateBanner") || document.querySelector(".update-banner");
-    if (banner) banner.style.display = "none";
-  }
-
-  async function checkForAppUpdate(silent = true) {
-    try {
-      const bust = `?t=${Date.now()}`;
-      const REMOTE_VERSION_URL = "https://raw.githubusercontent.com/af1614891-commits/dr-haytham-talat-app/main/version.json";
-      const res = await fetch(`${REMOTE_VERSION_URL}${bust}`, { cache: "no-store" });
-      if (!res.ok) {
-        if (!silent) showManualToast("تعذّر التحقق من التحديثات حالياً");
-        return;
-      }
-      const remote = await res.json();
-      const remoteCode = Number(remote && remote.versionCode) || 0;
-      const remoteName = (remote && remote.versionName) || "";
-
-      if (remoteCode > CURRENT_VERSION_CODE) {
-        const dismissedCode = Number(localStorage.getItem(DISMISSED_KEY) || 0);
-        // Always show when user presses manual check; auto-check shows unless user dismissed THIS exact remoteCode
-        if (!silent || dismissedCode !== remoteCode) {
-          if (typeof window.htShowUpdateBanner === "function") {
-            window.htShowUpdateBanner(remote);
-          }
-          // Hook dismiss button if present
-          const closeBtn = document.querySelector("#updateBanner .close-btn, .update-banner .close-btn, #btnDismissUpdate");
-          if (closeBtn && !closeBtn.dataset.htBound) {
-            closeBtn.dataset.htBound = "1";
-            closeBtn.addEventListener("click", () => {
-              try { localStorage.setItem(DISMISSED_KEY, String(remoteCode)); } catch (_) {}
-            });
-          }
-        }
-      } else {
-        hideBannerIfInstalled();
-        if (!silent) {
-          showManualToast(`أنت على أحدث إصدار (${CURRENT_VERSION_NAME})`);
-        }
-      }
-    } catch (_) {
-      if (!silent) showManualToast("تعذّر الاتصال بخادم التحديثات");
-    }
-  }
-
-  window.htCheckForUpdate = checkForAppUpdate;
-  document.addEventListener("DOMContentLoaded", () => {
-    setTimeout(() => checkForAppUpdate(true), 1200);
-  });
-})();
-
-
-;(function initNewestFirstAndNewBadgeV13() {
-  const FIVE_DAYS_MS = 5 * 24 * 60 * 60 * 1000;
-
-  function getVideoTimestamp(v) {
-    if (!v) return 0;
-    const raw = v.publishedAtMs || v.createdAtMs || v.updatedAtMs || 0;
-    if (typeof raw === "number") return raw;
-    const parsed = Date.parse(raw);
-    return isNaN(parsed) ? 0 : parsed;
-  }
-
-  function isNewVideo(v) {
-    const ts = getVideoTimestamp(v);
-    if (!ts) return false;
-    const age = Date.now() - ts;
-    return age >= 0 && age <= FIVE_DAYS_MS;
-  }
-
-  function sortVideosNewestFirst(list) {
-    if (!Array.isArray(list)) return list;
-    return list.slice().sort((a, b) => getVideoTimestamp(b) - getVideoTimestamp(a));
-  }
-
-  function applyNewBadges() {
-    if (!window.state || !Array.isArray(window.state.videos)) return;
-    const byId = new Map();
-    window.state.videos.forEach((v) => {
-      if (v && v.id) byId.set(String(v.id), v);
-    });
-    document.querySelectorAll(".video-card .video-thumb-wrap[data-play-video]").forEach((wrap) => {
-      const id = wrap.getAttribute("data-play-video");
-      const v = byId.get(id);
-      if (v && isNewVideo(v) && !wrap.querySelector(".new-tag")) {
-        const tag = document.createElement("span");
-        tag.className = "new-tag";
-        tag.textContent = "جديد";
-        wrap.appendChild(tag);
-      }
-    });
-  }
-
-  window.htIsNewVideo = isNewVideo;
-  window.htSortVideosNewestFirst = sortVideosNewestFirst;
-  window.htApplyNewBadges = applyNewBadges;
-
-  // Observe DOM updates on video lists so badges appear automatically after Firestore renders
-  document.addEventListener("DOMContentLoaded", () => {
-    setTimeout(applyNewBadges, 800);
-    const observer = new MutationObserver(() => {
-      clearTimeout(window.__htNewBadgeTimer);
-      window.__htNewBadgeTimer = setTimeout(applyNewBadges, 120);
-    });
-    observer.observe(document.body, { childList: true, subtree: true });
-  });
-})();
-
-
-;(function initProFeaturesV16() {
-  const CONTINUE_KEY = "ht_continue_watching_v1";
-  const AUDIO_MODE_KEY = "ht_audio_only_mode_v1";
-
-  // --- A. Continue Watching ---
-  function saveContinueWatching(video) {
-    if (!video || !video.id) return;
-    try {
-      localStorage.setItem(CONTINUE_KEY, JSON.stringify({
-        id: String(video.id),
-        title: video.title || "محاضرة",
-        thumbUrl: video.thumbUrl || "",
-        series: video.series || video.topic || "",
-        savedAt: Date.now()
-      }));
-      renderContinueBar();
-    } catch (_) {}
-  }
-
-  function renderContinueBar() {
-    const home = document.querySelector(".tab-panel") || document.getElementById("tabHome") || document.body;
-    if (!home) return;
-    let raw = null;
-    try { raw = JSON.parse(localStorage.getItem(CONTINUE_KEY) || "null"); } catch (_) {}
-    let bar = document.getElementById("htContinueBar");
-    if (!raw || !raw.id) {
-      if (bar) bar.remove();
-      return;
-    }
-    if (!bar) {
-      bar = document.createElement("div");
-      bar.id = "htContinueBar";
-      bar.className = "ht-continue-bar";
-      const anchor = document.querySelector(".hero-stats, .stats-grid");
-      if (anchor && anchor.parentNode) {
-        anchor.parentNode.insertBefore(bar, anchor.nextSibling);
-      } else {
-        home.prepend(bar);
-      }
-    }
-    bar.innerHTML = `
-      <img src="${raw.thumbUrl || 'app-icon.png'}" alt="" onerror="this.style.display='none'">
-      <div class="ht-continue-info">
-        <div class="ht-continue-label">متابعة المشاهدة</div>
-        <div class="ht-continue-title">${raw.title}</div>
-      </div>
-      <button type="button" class="ht-continue-btn">تشغيل</button>
-    `;
-    bar.onclick = () => {
-      const target = document.querySelector(`[data-play-video="${raw.id}"]`);
-      if (target) target.click();
-    };
-  }
-
-  // --- B. Audio-Only / Background Mode ---
-  function isAudioMode() {
-    try { return localStorage.getItem(AUDIO_MODE_KEY) === "1"; } catch (_) { return false; }
-  }
-  function toggleAudioMode() {
-    const next = !isAudioMode();
-    try { localStorage.setItem(AUDIO_MODE_KEY, next ? "1" : "0"); } catch (_) {}
-    document.body.classList.toggle("ht-audio-only-active", next);
-    if (typeof window.showToast === "function") {
-      window.showToast(next ? "تم تفعيل وضع الصوت فقط" : "تم العودة لوضع الفيديو");
-    }
-    document.querySelectorAll(".ht-audio-toggle-btn").forEach((b) => {
-      b.textContent = next ? "🎧 وضع الصوت مُفعّل (اضغط للفيديو)" : "🎧 وضع الصوت فقط";
-    });
-  }
-  function injectAudioButton() {
-    const modal = document.getElementById("videoModal") || document.querySelector(".video-modal");
-    if (!modal || modal.querySelector(".ht-audio-toggle-btn")) return;
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "ht-audio-toggle-btn";
-    btn.textContent = isAudioMode() ? "🎧 وضع الصوت مُفعّل (اضغط للفيديو)" : "🎧 وضع الصوت فقط";
-    btn.onclick = toggleAudioMode;
-    const target = modal.querySelector(".modal-body") || modal;
-    target.appendChild(btn);
-    document.body.classList.toggle("ht-audio-only-active", isAudioMode());
-  }
-
-  // --- C. Course Progress Bars ---
-  function applyCourseProgressBars() {
-    if (!window.state || !Array.isArray(window.state.videos)) return;
-    const watched = (window.state.watched && typeof window.state.watched === "object") ? window.state.watched : {};
-    const stats = {};
-    window.state.videos.forEach((v) => {
-      const cid = v.courseId || "";
-      if (!cid) return;
-      if (!stats[cid]) stats[cid] = { total: 0, done: 0 };
-      stats[cid].total += 1;
-      if (watched[v.id]) stats[cid].done += 1;
-    });
-
-    document.querySelectorAll(".course-card[data-open-course], .course-card[data-course-id]").forEach((card) => {
-      const cid = card.getAttribute("data-open-course") || card.getAttribute("data-course-id");
-      const st = stats[cid];
-      if (!st || !st.total || card.querySelector(".ht-course-progress-wrap")) return;
-      const pct = Math.round((st.done / st.total) * 100);
-      const wrap = document.createElement("div");
-      wrap.className = "ht-course-progress-wrap";
-      wrap.innerHTML = `
-        <div class="ht-course-progress-track">
-          <div class="ht-course-progress-fill" style="width:${pct}%"></div>
-        </div>
-        <div class="ht-course-progress-text">
-          <span>أتممت ${st.done} من ${st.total}</span>
-          <span>${pct}%</span>
-        </div>
-      `;
-      const body = card.querySelector(".course-body") || card;
-      body.appendChild(wrap);
-    });
-  }
-
-  // --- D. Instant Smart Search ---
-  function injectSmartSearch() {
-    if (document.getElementById("htSmartSearchBox")) return;
-    const anchor = document.querySelector(".hero-stats, .stats-grid");
-    if (!anchor || !anchor.parentNode) return;
-    const box = document.createElement("div");
-    box.id = "htSmartSearchBox";
-    box.className = "ht-smart-search-box";
-    box.innerHTML = `
-      <input type="search" id="htSmartSearchInput" class="ht-smart-search-input" placeholder="🔍 ابحث في الفيديوهات، السلاسل، أو الكتب..." />
-      <div id="htSmartSearchResults" class="ht-smart-search-results"></div>
-    `;
-    anchor.parentNode.insertBefore(box, anchor);
-
-    const input = box.querySelector("#htSmartSearchInput");
-    const results = box.querySelector("#htSmartSearchResults");
-    input.addEventListener("input", () => {
-      const q = input.value.trim().toLowerCase();
-      if (q.length < 2) {
-        results.innerHTML = "";
-        return;
-      }
-      const matches = [];
-      ((window.state && window.state.videos) || []).forEach((v) => {
-        if ((v.title || "").toLowerCase().includes(q) || (v.series || "").toLowerCase().includes(q)) {
-          matches.push({ type: "فيديو", title: v.title, id: v.id, kind: "video" });
-        }
-      });
-      ((window.state && window.state.courses) || []).forEach((c) => {
-        if ((c.title || "").toLowerCase().includes(q)) {
-          matches.push({ type: "سلسلة", title: c.title, id: c.id, kind: "course" });
-        }
-      });
-      ((window.state && window.state.books) || []).forEach((b) => {
-        if ((b.title || "").toLowerCase().includes(q)) {
-          matches.push({ type: "كتاب", title: b.title, url: b.url || b.downloadUrl || "", kind: "book" });
-        }
-      });
-      results.innerHTML = matches.slice(0, 15).map((m) => `
-        <div class="ht-search-item" data-kind="${m.kind}" data-id="${m.id || ''}" data-url="${m.url || ''}">
-          <span>${m.title}</span>
-          <span class="ht-search-item-type">${m.type}</span>
-        </div>
-      `).join("") || `<div class="ht-search-item">لا توجد نتائج مطابقة</div>`;
-
-      results.querySelectorAll(".ht-search-item[data-kind]").forEach((el) => {
-        el.onclick = () => {
-          const kind = el.getAttribute("data-kind");
-          const id = el.getAttribute("data-id");
-          const url = el.getAttribute("data-url");
-          if (kind === "video") {
-            const target = document.querySelector(`[data-play-video="${id}"]`);
-            if (target) target.click();
-          } else if (kind === "course") {
-            const target = document.querySelector(`[data-open-course="${id}"], [data-course-id="${id}"]`);
-            if (target) target.click();
-          } else if (kind === "book" && url) {
-            window.htOpenPdfViewer(el.querySelector("span").textContent, url);
-          }
-          results.innerHTML = "";
-          input.value = "";
-        };
-      });
-    });
-  }
-
-  // --- E. Integrated PDF Viewer ---
-  function ensurePdfModal() {
-    if (document.getElementById("htPdfViewerModal")) return;
-    const modal = document.createElement("div");
-    modal.id = "htPdfViewerModal";
-    modal.innerHTML = `
-      <div class="ht-pdf-header">
-        <div class="ht-pdf-title" id="htPdfTitle">عارض الكتاب</div>
-        <button type="button" class="ht-pdf-close" id="htPdfCloseBtn">إغلاق</button>
-      </div>
-      <iframe id="htPdfFrame" src="about:blank"></iframe>
-    `;
-    document.body.appendChild(modal);
-    document.getElementById("htPdfCloseBtn").onclick = () => {
-      modal.classList.remove("open");
-      document.getElementById("htPdfFrame").src = "about:blank";
-    };
-  }
-
-  window.htOpenPdfViewer = function(title, url) {
-    ensurePdfModal();
-    const modal = document.getElementById("htPdfViewerModal");
-    const frame = document.getElementById("htPdfFrame");
-    const t = document.getElementById("htPdfTitle");
-    if (t) t.textContent = title || "عارض الكتاب";
-    const viewerUrl = `https://docs.google.com/gview?embedded=true&url=${encodeURIComponent(url)}`;
-    frame.src = viewerUrl;
-    modal.classList.add("open");
-  };
-
-  // Hook clicks on video cards and PDF links
-  document.addEventListener("click", (e) => {
-    const playEl = e.target.closest("[data-play-video]");
-    if (playEl && window.state && Array.isArray(window.state.videos)) {
-      const id = playEl.getAttribute("data-play-video");
-      const v = window.state.videos.find((x) => String(x.id) === String(id));
-      if (v) saveContinueWatching(v);
-      setTimeout(injectAudioButton, 300);
-    }
-    const link = e.target.closest("a[href$='.pdf'], a[data-pdf-url]");
-    if (link) {
-      e.preventDefault();
-      const url = link.getAttribute("data-pdf-url") || link.getAttribute("href");
-      window.htOpenPdfViewer(link.textContent.trim() || "كتاب PDF", url);
-    }
-  });
-
-  document.addEventListener("DOMContentLoaded", () => {
-    injectSmartSearch();
-    renderContinueBar();
-    ensurePdfModal();
-    setTimeout(applyCourseProgressBars, 1000);
-    const obs = new MutationObserver(() => {
-      clearTimeout(window.__htV16Timer);
-      window.__htV16Timer = setTimeout(applyCourseProgressBars, 250);
-    });
-    obs.observe(document.body, { childList: true, subtree: true });
-  });
-})();
-
-
-;(function initBuiltInVideoPlayerV18() {
-  const AUDIO_MODE_KEY = "ht_audio_only_mode_v1";
-
-  function extractYouTubeId(url) {
-    if (!url) return "";
-    const m = String(url).match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([A-Za-z0-9_-]{11})/);
-    return m ? m[1] : "";
-  }
-
-  function isAudioMode() {
-    try { return localStorage.getItem(AUDIO_MODE_KEY) === "1"; } catch (_) { return false; }
-  }
-
-  function ensurePlayerModal() {
-    let modal = document.getElementById("htPlayerModal");
-    if (modal) return modal;
-    modal = document.createElement("div");
-    modal.id = "htPlayerModal";
-    modal.innerHTML = `
-      <div class="ht-player-sheet">
-        <div class="ht-player-header">
-          <div class="ht-player-title" id="htPlayerTitle">مشاهدة المحاضرة</div>
-          <button type="button" class="ht-player-close" id="htPlayerCloseBtn">إغلاق</button>
-        </div>
-        <div class="ht-player-frame-wrap">
-          <iframe id="htPlayerIframe" src="about:blank" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
-        </div>
-        <div class="ht-player-actions">
-          <button type="button" class="ht-player-btn" id="htPlayerAudioBtn">🎧 وضع الصوت فقط</button>
-          <a class="ht-player-btn yt-ext" id="htPlayerYtLink" href="#" target="_blank" rel="noopener">↗ فتح في يوتيوب</a>
-        </div>
-      </div>
-    `;
-    document.body.appendChild(modal);
-
-    const closeModal = () => {
-      modal.classList.remove("open");
-      document.getElementById("htPlayerIframe").src = "about:blank";
-    };
-    document.getElementById("htPlayerCloseBtn").onclick = closeModal;
-    modal.addEventListener("click", (ev) => {
-      if (ev.target === modal) closeModal();
-    });
-
-    const audioBtn = document.getElementById("htPlayerAudioBtn");
-    audioBtn.onclick = () => {
-      const next = !isAudioMode();
-      try { localStorage.setItem(AUDIO_MODE_KEY, next ? "1" : "0"); } catch (_) {}
-      modal.classList.toggle("audio-only", next);
-      audioBtn.textContent = next ? "🎧 وضع الصوت مُفعّل (اضغط للفيديو)" : "🎧 وضع الصوت فقط";
-      if (typeof window.showToast === "function") {
-        window.showToast(next ? "تم تفعيل وضع الصوت فقط" : "تم العودة لوضع الفيديو");
-      }
-    };
-    return modal;
-  }
-
-  window.htOpenVideoPlayer = function(title, urlOrId) {
-    const modal = ensurePlayerModal();
-    let vid = "";
-    let fullUrl = "";
-    if (/^[A-Za-z0-9_-]{11}$/.test(String(urlOrId || ""))) {
-      vid = String(urlOrId);
-      fullUrl = `https://www.youtube.com/watch?v=${vid}`;
-    } else {
-      fullUrl = String(urlOrId || "");
-      vid = extractYouTubeId(fullUrl);
-    }
-    if (!vid) {
-      if (fullUrl) window.open(fullUrl, "_blank");
-      return;
-    }
-
-    document.getElementById("htPlayerTitle").textContent = title || "مشاهدة المحاضرة";
-    document.getElementById("htPlayerIframe").src = `https://www.youtube.com/embed/${vid}?autoplay=1&rel=0&playsinline=1`;
-    document.getElementById("htPlayerYtLink").href = fullUrl || `https://www.youtube.com/watch?v=${vid}`;
-
-    const audioOn = isAudioMode();
-    modal.classList.toggle("audio-only", audioOn);
-    document.getElementById("htPlayerAudioBtn").textContent = audioOn
-      ? "🎧 وضع الصوت مُفعّل (اضغط للفيديو)"
-      : "🎧 وضع الصوت فقط";
-
-    modal.classList.add("open");
-  };
-
-  // Capture clicks on video cards or YouTube watch links BEFORE external navigation
-  document.addEventListener("click", (e) => {
-    const ytLink = e.target.closest('a[href*="youtube.com/watch"], a[href*="youtu.be/"], a[href*="youtube.com/shorts/"]');
-    if (ytLink && !ytLink.closest("#htPlayerModal")) {
-      const href = ytLink.getAttribute("href") || "";
-      const vid = extractYouTubeId(href);
-      if (vid) {
-        e.preventDefault();
-        e.stopPropagation();
-        const card = ytLink.closest(".video-card");
-        const titleEl = card ? card.querySelector(".video-title") : null;
-        window.htOpenVideoPlayer((titleEl && titleEl.textContent.trim()) || ytLink.textContent.trim(), href);
-        return;
-      }
-    }
-
-    const playEl = e.target.closest("[data-play-video]");
-    if (playEl && !playEl.closest("#htPlayerModal") && window.state && Array.isArray(window.state.videos)) {
-      const id = playEl.getAttribute("data-play-video");
-      const v = window.state.videos.find((x) => String(x.id) === String(id));
-      if (v) {
-        const src = v.videoId || v.videoUrl || v.url || "";
-        if (src) {
-          e.preventDefault();
-          e.stopPropagation();
-          window.htOpenVideoPlayer(v.title || "محاضرة", src);
-        }
-      }
-    }
-  }, true);
-})();
-
-
-;(function initCleanUnifiedUpdaterV19() {
-  const CURRENT_CODE = 22;
-  const CURRENT_NAME = "1.0.21";
-  const REMOTE_URL = "https://raw.githubusercontent.com/af1614891-commits/dr-haytham-talat-app/main/version.json";
-  const FALLBACK_URL = "https://github.com/af1614891-commits/dr-haytham-talat-app/releases/latest";
-
-  function openExternalUrl(url) {
-    const target = url || FALLBACK_URL;
-    try {
-      if (window.AndroidBridge && typeof window.AndroidBridge.openExternal === "function") {
-        window.AndroidBridge.openExternal(target);
-        return;
-      }
-    } catch (_) {}
-    try {
-      const a = document.createElement("a");
-      a.href = target;
-      a.target = "_blank";
-      a.rel = "noopener noreferrer";
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-    } catch (_) {
-      window.location.href = target;
-    }
-  }
-
-  function ensureBanner() {
-    let el = document.getElementById("htCleanUpdateBanner");
-    if (el) return el;
-    el = document.createElement("div");
-    el.id = "htCleanUpdateBanner";
-    el.innerHTML = `
-      <div class="ht-upd-info">
-        <div class="ht-upd-title" id="htUpdTitle">يوجد تحديث جديد</div>
-        <div class="ht-upd-sub" id="htUpdSub">اضغط تنزيل للحصول على أحدث إصدار</div>
-      </div>
-      <div class="ht-upd-actions">
-        <button type="button" class="ht-upd-btn download" id="htUpdDownloadBtn">تنزيل التحديث</button>
-        <button type="button" class="ht-upd-btn dismiss" id="htUpdDismissBtn">إخفاء</button>
-      </div>
-    `;
-    document.body.insertBefore(el, document.body.firstChild);
-    document.getElementById("htUpdDismissBtn").onclick = () => el.classList.remove("show");
-    return el;
-  }
-
-  async function fetchRemoteVersion() {
-    const url = `${REMOTE_URL}?t=${Date.now()}`;
-    const res = await fetch(url, { cache: "no-store" });
-    if (!res.ok) throw new Error("HTTP " + res.status);
-    return await res.json();
-  }
-
-  window.checkForAppUpdate = async function(isManual) {
-    try {
-      const data = await fetchRemoteVersion();
-      const remoteCode = Number(data.versionCode || 0);
-      const remoteName = String(data.versionName || remoteCode || "");
-      const dlUrl = String(data.apkUrl || data.downloadUrl || data.url || FALLBACK_URL).trim();
-
-      if (remoteCode > CURRENT_CODE) {
-        const banner = ensureBanner();
-        document.getElementById("htUpdTitle").textContent = `تحديث جديد متاح (v${remoteName})`;
-        document.getElementById("htUpdSub").textContent = data.changelog || "تحسينات وإصلاحات جديدة";
-        document.getElementById("htUpdDownloadBtn").onclick = () => openExternalUrl(dlUrl);
-        banner.classList.add("show");
-        if (isManual && typeof window.showToast === "function") {
-          window.showToast(`يتوفر تحديث جديد: v${remoteName}`);
-        }
-      } else {
-        const banner = document.getElementById("htCleanUpdateBanner");
-        if (banner) banner.classList.remove("show");
-        if (isManual && typeof window.showToast === "function") {
-          window.showToast(`أنت على أحدث إصدار (v${CURRENT_NAME})`);
-        }
-      }
-    } catch (err) {
-      if (isManual && typeof window.showToast === "function") {
-        window.showToast("تعذر التحقق من التحديثات حالياً، تأكد من الاتصال بالإنترنت");
-      }
-    }
-  };
-
-  document.addEventListener("DOMContentLoaded", () => {
-    // Hide any legacy duplicate update banners if present
-    document.querySelectorAll(".update-banner, #updateBanner, #ghUpdateBanner").forEach((b) => {
-      if (b.id !== "htCleanUpdateBanner") b.style.display = "none";
-    });
-    // Hook manual check buttons cleanly
-    document.addEventListener("click", (e) => {
-      const btn = e.target.closest("#checkUpdateBtn, [data-check-update]");
-      if (btn) {
-        e.preventDefault();
-        window.checkForAppUpdate(true);
-      }
-    });
-    // Auto-check on startup
-    setTimeout(() => window.checkForAppUpdate(false), 1800);
-  });
-})();
-
-
-;(function initHardYouTubeInterceptV20() {
-  function extractYouTubeId(url) {
-    if (!url) return "";
-    const m = String(url).match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/|live\/))([A-Za-z0-9_-]{11})/);
-    return m ? m[1] : "";
-  }
-
-  // Override window.open so any JS calling window.open("https://youtube.com/...") opens internal player instead
-  const origOpen = window.open;
-  window.open = function(url, target, features) {
-    const s = String(url || "");
-    const vid = extractYouTubeId(s);
-    if (vid && typeof window.htOpenVideoPlayer === "function") {
-      window.htOpenVideoPlayer("مشاهدة المحاضرة", s);
-      return null;
-    }
-    return origOpen ? origOpen.call(window, url, target, features) : null;
-  };
-
-  // Capture clicks on any element inside .video-card (except explicit external button)
-  document.addEventListener("click", (e) => {
-    if (e.target.closest("#htPlayerModal")) return;
-    const card = e.target.closest(".video-card");
-    if (!card) return;
-    if (e.target.closest("[data-external-only], .ht-ext-only")) return;
-
-    // Try to find video ID from data attributes or inner link
-    let vid = card.getAttribute("data-video-id") || card.getAttribute("data-play-video") || "";
-    const link = card.querySelector('a[href*="youtube.com"], a[href*="youtu.be"]');
-    if (!vid && link) {
-      vid = extractYouTubeId(link.getAttribute("href") || "");
-    }
-    if (!vid && window.state && Array.isArray(window.state.videos)) {
-      const id = card.getAttribute("data-id") || card.getAttribute("data-play-video") || "";
-      const found = window.state.videos.find((x) => String(x.id) === String(id));
-      if (found) vid = found.videoId || extractYouTubeId(found.videoUrl || found.url || "");
-    }
-    if (vid && typeof window.htOpenVideoPlayer === "function") {
-      e.preventDefault();
-      e.stopPropagation();
-      const titleEl = card.querySelector(".video-title, h3, h4");
-      window.htOpenVideoPlayer((titleEl && titleEl.textContent.trim()) || "مشاهدة المحاضرة", vid);
-    }
-  }, true);
-})();
-
-
-;(function initV21ProFixes() {
-  const CURRENT_CODE = 22;
-  const CURRENT_NAME = "1.0.21";
-  const REMOTE_URL = "https://raw.githubusercontent.com/af1614891-commits/dr-haytham-talat-app/main/version.json";
-  const FALLBACK_URL = "https://github.com/af1614891-commits/dr-haytham-talat-app/releases/latest";
-
-  // Expose progress callback for native Android downloader
-  window.onApkDownloadProgress = function(percent, downloadedMb, totalMb, statusText) {
-    const wrap = document.getElementById("htUpdProgressWrap");
-    const fill = document.getElementById("htUpdProgressFill");
-    const pctEl = document.getElementById("htUpdProgressPct");
-    const stEl = document.getElementById("htUpdProgressStatus");
-    if (wrap) wrap.classList.add("active");
-    const p = Math.max(0, Math.min(100, Number(percent || 0)));
-    if (fill) fill.style.width = p + "%";
-    if (pctEl) pctEl.textContent = p + "%";
-    if (stEl) {
-      if (statusText) stEl.textContent = statusText;
-      else if (totalMb > 0) stEl.textContent = `جاري التحميل: ${downloadedMb} / ${totalMb} MB`;
-      else stEl.textContent = `جاري تنزيل التحديث...`;
-    }
-  };
-
-  function ensureCleanBannerV21() {
-    let el = document.getElementById("htCleanUpdateBanner");
-    if (!el) {
-      el = document.createElement("div");
-      el.id = "htCleanUpdateBanner";
-      document.body.insertBefore(el, document.body.firstChild);
-    }
-    el.innerHTML = `
-      <div class="ht-upd-top-row">
-        <div class="ht-upd-info">
-          <div class="ht-upd-title" id="htUpdTitle">يوجد تحديث جديد</div>
-          <div class="ht-upd-sub" id="htUpdSub">اضغط تنزيل التحديث للتحميل مباشرة داخل التطبيق</div>
-        </div>
-        <div class="ht-upd-actions">
-          <button type="button" class="ht-upd-btn download" id="htUpdDownloadBtn">تحديث الآن</button>
-          <button type="button" class="ht-upd-btn dismiss" id="htUpdDismissBtn">إخفاء</button>
-        </div>
-      </div>
-      <div class="ht-upd-progress-wrap" id="htUpdProgressWrap">
-        <div class="ht-upd-progress-track">
-          <div class="ht-upd-progress-fill" id="htUpdProgressFill"></div>
-        </div>
-        <div class="ht-upd-progress-text">
-          <span id="htUpdProgressStatus">جاري بدء التحميل...</span>
-          <span id="htUpdProgressPct">0%</span>
-        </div>
-      </div>
-    `;
-    const dismissBtn = el.querySelector("#htUpdDismissBtn");
-    if (dismissBtn) dismissBtn.onclick = () => el.classList.remove("show");
-    return el;
-  }
-
-  async function startInAppApkDownload(apkUrl) {
-    const targetUrl = String(apkUrl || "").trim() || FALLBACK_URL;
-    const dlBtn = document.getElementById("htUpdDownloadBtn");
-    if (dlBtn) {
-      dlBtn.disabled = true;
-      dlBtn.textContent = "جاري التحميل...";
-    }
-    window.onApkDownloadProgress(2, 0, 0, "جاري الاتصال بالخادم...");
-
-    // 1. Prefer native Android in-app downloader with real progress + auto-install
-    if (window.AndroidBridge && typeof window.AndroidBridge.downloadAndInstallApk === "function") {
-      try {
-        window.AndroidBridge.downloadAndInstallApk(targetUrl);
-        return;
-      } catch (_) {}
-    }
-
-    // 2. Fallback: JS streaming fetch with progress bar inside the app
-    try {
-      const res = await fetch(targetUrl);
-      if (!res.ok) throw new Error("HTTP " + res.status);
-      const total = Number(res.headers.get("content-length") || 0);
-      const reader = res.body ? res.body.getReader() : null;
-      if (reader && total > 0) {
-        let received = 0;
-        const chunks = [];
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          chunks.push(value);
-          received += value.length;
-          const pct = Math.round((received / total) * 100);
-          window.onApkDownloadProgress(pct, (received / 1048576).toFixed(1), (total / 1048576).toFixed(1));
-        }
-        const blob = new Blob(chunks, { type: "application/vnd.android.package-archive" });
-        const blobUrl = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = blobUrl;
-        a.download = "dr-haytham-talaat-update.apk";
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        window.onApkDownloadProgress(100, (total / 1048576).toFixed(1), (total / 1048576).toFixed(1), "اكتمل التحميل! افتح الملف للتثبيت");
-        if (dlBtn) { dlBtn.disabled = false; dlBtn.textContent = "تم التحميل"; }
-        return;
-      }
-    } catch (_) {}
-
-    window.onApkDownloadProgress(0, 0, 0, "تعذر التحميل المباشر — يرجى التأكد من رابط APK في version.json");
-    if (dlBtn) {
-      dlBtn.disabled = false;
-      dlBtn.textContent = "إعادة المحاولة";
-    }
-  }
-
-  window.checkForAppUpdate = async function(isManual) {
-    if (isManual && typeof window.showToast === "function") {
-      window.showToast("جاري فحص التحديثات...");
-    }
-    try {
-      const res = await fetch(`${REMOTE_URL}?t=${Date.now()}`, { cache: "no-store" });
-      if (!res.ok) throw new Error("HTTP " + res.status);
-      const data = await res.json();
-      const remoteCode = Number(data.versionCode || 0);
-      const remoteName = String(data.versionName || remoteCode || "");
-      const dlUrl = String(data.apkUrl || data.downloadUrl || "").trim();
-
-      if (remoteCode > CURRENT_CODE) {
-        const banner = ensureCleanBannerV21();
-        const t = banner.querySelector("#htUpdTitle");
-        const s = banner.querySelector("#htUpdSub");
-        const btn = banner.querySelector("#htUpdDownloadBtn");
-        if (t) t.textContent = `تحديث جديد متاح (v${remoteName})`;
-        if (s) s.textContent = data.changelog || "اضغط تحديث الآن للتحميل داخل التطبيق";
-        if (btn) {
-          btn.disabled = false;
-          btn.textContent = "تحديث الآن";
-          btn.onclick = (ev) => {
-            ev.preventDefault();
-            ev.stopPropagation();
-            startInAppApkDownload(dlUrl);
-          };
-        }
-        banner.classList.add("show");
-        if (isManual && typeof window.showToast === "function") {
-          window.showToast(`يتوفر تحديث جديد: v${remoteName}`);
-        }
-      } else {
-        const banner = document.getElementById("htCleanUpdateBanner");
-        if (banner) banner.classList.remove("show");
-        if (isManual && typeof window.showToast === "function") {
-          window.showToast(`أنت على أحدث إصدار (v${CURRENT_NAME})`);
-        }
-      }
-    } catch (err) {
-      if (isManual && typeof window.showToast === "function") {
-        window.showToast("تعذر الاتصال بخادم التحديثات، تحقق من الإنترنت");
-      }
-    }
-  };
-
-  // Robust capture for ANY "فحص التحديث" button in the UI
-  document.addEventListener("click", (e) => {
-    const btn = e.target.closest("button, a, [role='button']");
-    if (!btn || btn.closest("#htCleanUpdateBanner")) return;
-    const txt = (btn.textContent || "").trim();
-    const id = (btn.id || "").toLowerCase();
-    if (
-      id.includes("checkupdate") ||
-      btn.hasAttribute("data-check-update") ||
-      txt.includes("فحص التحديث") ||
-      txt.includes("فحص تحديث") ||
-      txt.includes("البحث عن تحديث") ||
-      txt.includes("تحقق من التحديث")
-    ) {
-      e.preventDefault();
-      e.stopPropagation();
-      window.checkForAppUpdate(true);
-    }
-  }, true);
-
-  // Switch embedded player iframe to youtube-nocookie.com for better WebView compatibility
-  const origOpenPlayer = window.htOpenVideoPlayer;
-  window.htOpenVideoPlayer = function(title, urlOrId) {
-    if (typeof origOpenPlayer === "function") {
-      origOpenPlayer(title, urlOrId);
-      const iframe = document.getElementById("htPlayerIframe");
-      if (iframe && iframe.src && iframe.src.includes("youtube.com/embed/")) {
-        iframe.src = iframe.src.replace("www.youtube.com/embed/", "www.youtube-nocookie.com/embed/");
-      }
-    }
-  };
-
-  document.addEventListener("DOMContentLoaded", () => {
-    setTimeout(() => window.checkForAppUpdate(false), 1500);
-  });
 })();
