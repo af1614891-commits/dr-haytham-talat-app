@@ -1208,3 +1208,17 @@ header.topbar, .topbar {
   background: #131C26;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
 }
+
+
+/* === Optional Topic Grouping Badges (v1.0.11) === */
+.ht-topic-section {
+  margin-top: 14px;
+}
+.ht-topic-heading {
+  font-size: 13px;
+  font-weight: 700;
+  color: #F3D59B;
+  margin-bottom: 8px;
+  padding-inline-start: 6px;
+  border-inline-start: 3px solid #D4A95E;
+}

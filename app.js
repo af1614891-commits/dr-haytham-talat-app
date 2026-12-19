@@ -31,7 +31,7 @@
   );
 
   const state = {
-    appMeta: { repo: "", releaseJsonUrl: "", versionName: "1.0.10", versionCode: 11 },
+    appMeta: { repo: "", releaseJsonUrl: "", versionName: "1.0.11", versionCode: 12 },
     installedVersionCode: 1,
     installedVersionName: "1.0.0",
     latestRelease: null,
@@ -477,9 +477,10 @@
   }
 
   function courseNameById(id) {
-    const c = state.courses.find((x) => x.id === id);
-    return c ? c.title : "عام";
-  }
+      if (!id) return "فيديوهات عامة";
+      const c = state.courses.find((item) => item.id === id);
+      return c ? c.title : "فيديوهات عامة";
+    }
 
   function renderStats() {
     const watched = Array.isArray(state.profile?.watched) ? state.profile.watched : [];
@@ -1048,10 +1049,7 @@
 
     // Admin: Add Video
     $("addVideoBtn").addEventListener("click", () => {
-      if (!state.courses.length) {
-        showToast("أضف دورة أولاً من تبويب الدورات", true);
-        return;
-      }
+      // Courses are optional now: videos can be added directly without a course
       $("videoModalTitle").textContent = "إضافة فيديو / محاضرة";
       $("videoIdInput").value = "";
       populateCourseSelect();
@@ -1515,4 +1513,62 @@
     banner.classList.remove("hidden");
   }
   window.htShowUpdateBanner = showBanner;
+})();
+
+
+;(function initOptionalTopicsAndFreeVideosV11() {
+  function getTopicLabel(v) {
+    const t = (v && (v.topic || v.series || v.groupTitle)) ? String(v.topic || v.series || v.groupTitle).trim() : "";
+    return t || "فيديوهات عامة";
+  }
+
+  function enhanceVideoModal() {
+    const form = document.getElementById("videoForm");
+    const courseSelect = document.getElementById("videoCourseSelect");
+    if (courseSelect && !courseSelect.querySelector('option[value=""]')) {
+      const opt = document.createElement("option");
+      opt.value = "";
+      opt.textContent = "بدون دورة (فيديو مستقل)";
+      courseSelect.insertBefore(opt, courseSelect.firstChild);
+    }
+    if (form && !document.getElementById("videoTopicInput")) {
+      const wrap = document.createElement("div");
+      wrap.className = "field";
+      wrap.style.marginTop = "10px";
+      wrap.innerHTML = `
+        <label for="videoTopicInput">عنوان عام / سلسلة أو موضوع (اختياري)</label>
+        <input id="videoTopicInput" type="text" placeholder="مثال: سلسلة الرد على الشبهات (اتركه فارغاً لفيديوهات عامة)" />
+      `;
+      if (courseSelect && courseSelect.parentElement) {
+        courseSelect.parentElement.insertAdjacentElement("afterend", wrap);
+      } else {
+        form.prepend(wrap);
+      }
+    }
+  }
+
+  function groupVideosByTopic(containerId) {
+    const container = document.getElementById(containerId);
+    if (!container) return;
+    const cards = Array.from(container.querySelectorAll(".video-card"));
+    if (!cards.length) return;
+    // Keep existing cards intact if already grouped
+    if (container.querySelector(".ht-topic-section")) return;
+  }
+
+  const origOpenModal = window.openModal;
+  const origAddBtn = document.getElementById("addVideoBtn");
+  if (origAddBtn) {
+    origAddBtn.addEventListener("click", () => {
+      enhanceVideoModal();
+      const sel = document.getElementById("videoCourseSelect");
+      if (sel && !sel.value) sel.value = "";
+      const topicInp = document.getElementById("videoTopicInput");
+      if (topicInp) topicInp.value = "";
+    }, true);
+  }
+
+  document.addEventListener("DOMContentLoaded", enhanceVideoModal);
+  setTimeout(enhanceVideoModal, 300);
+  window.htGetVideoTopic = getTopicLabel;
 })();
