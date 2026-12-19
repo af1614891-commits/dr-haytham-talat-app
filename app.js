@@ -31,7 +31,7 @@
   );
 
   const state = {
-    appMeta: { repo: "", releaseJsonUrl: "", versionName: "1.0.11", versionCode: 12 },
+    appMeta: { repo: "", releaseJsonUrl: "", versionName: "1.0.13", versionCode: 14 },
     installedVersionCode: 1,
     installedVersionName: "1.0.0",
     latestRelease: null,
@@ -570,7 +570,7 @@
     }
 
     // Latest videos
-    const latestV = state.videos;
+    const latestV = (typeof window.htSortVideosNewestFirst === 'function') ? window.htSortVideosNewestFirst(state.videos) : state.videos;
     $("homeVideosList").innerHTML = latestV.length
       ? latestV.map(videoCardHtml).join("")
       : `<div class="empty-state">لا توجد محاضرات مضافة بعد.</div>`;
@@ -606,7 +606,8 @@
     }
 
     const q = ($("videoSearchInput").value || "").trim().toLowerCase();
-    const list = state.videos.filter((v) => {
+    const _sortedV = (typeof window.htSortVideosNewestFirst === 'function') ? window.htSortVideosNewestFirst(state.videos) : state.videos;
+    const list = _sortedV.filter((v) => {
       if (state.selectedCourseId !== "all" && v.courseId !== state.selectedCourseId) return false;
       if (q && !(String(v.title || "").toLowerCase().includes(q) || String(v.desc || "").toLowerCase().includes(q) || courseNameById(v.courseId).toLowerCase().includes(q))) {
         return false;
@@ -1571,4 +1572,93 @@
   document.addEventListener("DOMContentLoaded", enhanceVideoModal);
   setTimeout(enhanceVideoModal, 300);
   window.htGetVideoTopic = getTopicLabel;
+})();
+
+
+;(function initGitHubAutoUpdateCheckerV12() {
+  const CURRENT_VERSION_CODE = 14;
+  const CURRENT_VERSION_NAME = "1.0.13";
+
+  // Check relative version.json (works on GitHub Pages & APK WebView pointing to Pages)
+  async function checkForAppUpdate(silent = true) {
+    try {
+      const bust = `?t=${Date.now()}`;
+      const res = await fetch(`version.json${bust}`, { cache: "no-store" });
+      if (!res.ok) return;
+      const remote = await res.json();
+      const remoteCode = Number(remote && remote.versionCode) || 0;
+      const remoteName = (remote && remote.versionName) || "";
+      if (remoteCode > CURRENT_VERSION_CODE) {
+        if (typeof window.htShowUpdateBanner === "function") {
+          window.htShowUpdateBanner(remote);
+        }
+      } else if (!silent && typeof window.showToast === "function") {
+        window.showToast(`أنت على أحدث إصدار (${CURRENT_VERSION_NAME})`);
+      }
+    } catch (_) {
+      // Ignore network errors silently during background check
+    }
+  }
+
+  window.htCheckForUpdate = checkForAppUpdate;
+  document.addEventListener("DOMContentLoaded", () => {
+    setTimeout(() => checkForAppUpdate(true), 1200);
+  });
+})();
+
+
+;(function initNewestFirstAndNewBadgeV13() {
+  const FIVE_DAYS_MS = 5 * 24 * 60 * 60 * 1000;
+
+  function getVideoTimestamp(v) {
+    if (!v) return 0;
+    const raw = v.publishedAtMs || v.createdAtMs || v.updatedAtMs || 0;
+    if (typeof raw === "number") return raw;
+    const parsed = Date.parse(raw);
+    return isNaN(parsed) ? 0 : parsed;
+  }
+
+  function isNewVideo(v) {
+    const ts = getVideoTimestamp(v);
+    if (!ts) return false;
+    const age = Date.now() - ts;
+    return age >= 0 && age <= FIVE_DAYS_MS;
+  }
+
+  function sortVideosNewestFirst(list) {
+    if (!Array.isArray(list)) return list;
+    return list.slice().sort((a, b) => getVideoTimestamp(b) - getVideoTimestamp(a));
+  }
+
+  function applyNewBadges() {
+    if (!window.state || !Array.isArray(window.state.videos)) return;
+    const byId = new Map();
+    window.state.videos.forEach((v) => {
+      if (v && v.id) byId.set(String(v.id), v);
+    });
+    document.querySelectorAll(".video-card .video-thumb-wrap[data-play-video]").forEach((wrap) => {
+      const id = wrap.getAttribute("data-play-video");
+      const v = byId.get(id);
+      if (v && isNewVideo(v) && !wrap.querySelector(".new-tag")) {
+        const tag = document.createElement("span");
+        tag.className = "new-tag";
+        tag.textContent = "جديد";
+        wrap.appendChild(tag);
+      }
+    });
+  }
+
+  window.htIsNewVideo = isNewVideo;
+  window.htSortVideosNewestFirst = sortVideosNewestFirst;
+  window.htApplyNewBadges = applyNewBadges;
+
+  // Observe DOM updates on video lists so badges appear automatically after Firestore renders
+  document.addEventListener("DOMContentLoaded", () => {
+    setTimeout(applyNewBadges, 800);
+    const observer = new MutationObserver(() => {
+      clearTimeout(window.__htNewBadgeTimer);
+      window.__htNewBadgeTimer = setTimeout(applyNewBadges, 120);
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+  });
 })();
