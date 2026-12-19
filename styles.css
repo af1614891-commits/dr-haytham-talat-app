@@ -1053,3 +1053,62 @@ body.light-theme .stat-pill {
   justify-content: center;
   flex-shrink: 0;
 }
+
+
+/* === شريط تقدم الدورة وتصنيف السلسلة/الدورة ومرفقات الإشراف === */
+.course-progress-wrapper {
+  margin: 8px 0 4px;
+  width: 100%;
+}
+.course-progress-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.85rem;
+  margin-bottom: 4px;
+  opacity: 0.9;
+}
+.course-progress-bar {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.25);
+  overflow: hidden;
+}
+.course-progress-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #10b981, #d4af37);
+  transition: width 0.3s ease;
+}
+.content-type-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  background: rgba(212, 175, 55, 0.16);
+  color: #b45309;
+  margin-inline-start: 6px;
+}
+.supervision-attachment-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  margin-top: 6px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.05);
+  border: 1px solid rgba(148, 163, 184, 0.3);
+}
+.supervision-download-btn {
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: none;
+  background: #0f766e;
+  color: #fff;
+  font-size: 0.82rem;
+  cursor: pointer;
+}

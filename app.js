@@ -520,7 +520,7 @@
         '<h2 class="hero-title">أهلاً بك، ' + escapeHtml(state.user.name) + '</h2>' +
         '<p class="hero-dua">اللهم اغفر للأستاذ الفاضل <strong>د. أحمد يحيى إسماعيل</strong> وارحمه، واجعل علمه ودوراته نوراً وصدقةً جارية في ميزان حسناته.</p>' +
         '<div class="hero-stats">' +
-          '<div class="stat-pill"><div class="stat-num">' + totalCourses + '</div><div class="stat-label">الدورات</div></div>' +
+          '<div class="stat-pill"><div class="stat-num">' + totalCourses + '</div><div class="stat-label">السلاسل والدورات</div></div>' +
           '<div class="stat-pill"><div class="stat-num">' + totalVideos + '</div><div class="stat-label">المحاضرات</div></div>' +
           '<div class="stat-pill"><div class="stat-num">' + completedCount + '</div><div class="stat-label">تمت مشاهدتها</div></div>' +
         '</div>' +
@@ -535,7 +535,7 @@
         }).join("") +
       '</div>' +
       '<div class="section-header">' +
-        '<h3 class="section-title">الدورات والشروحات المجمعة</h3>' +
+        '<h3 class="section-title">السلاسل والسلاسل والدورات</h3>' +
         (isAdmin() ? '<button id="btn-home-add-course" type="button" class="btn btn-primary btn-sm">+ دورة جديدة</button>' : '') +
       '</div>' +
       coursesHtml;
@@ -1056,7 +1056,7 @@
     if (state.adminSubtab === "courses") {
       bodyHtml =
         '<div class="section-header">' +
-          '<h3 class="section-title">إدارة الدورات (' + state.courses.length + ')</h3>' +
+          '<h3 class="section-title">إدارة السلاسل والدورات (' + state.courses.length + ')</h3>' +
           '<button id="adm-add-course" type="button" class="btn btn-primary btn-sm">+ إضافة دورة</button>' +
         '</div>' +
         (state.courses.length === 0
@@ -1157,7 +1157,7 @@
         '<button id="adm-open-inbox" type="button" class="btn btn-gold btn-sm">صندوق الإشراف' + (unreadTickets ? ' (' + unreadTickets + ')' : '') + '</button>' +
       '</div>' +
       '<div class="subtabs">' +
-        '<button type="button" class="subtab ' + (state.adminSubtab === "courses" ? "active" : "") + '" data-at="courses">الدورات</button>' +
+        '<button type="button" class="subtab ' + (state.adminSubtab === "courses" ? "active" : "") + '" data-at="courses">السلاسل والدورات</button>' +
         '<button type="button" class="subtab ' + (state.adminSubtab === "videos" ? "active" : "") + '" data-at="videos">الفيديوهات</button>' +
         '<button type="button" class="subtab ' + (state.adminSubtab === "users" ? "active" : "") + '" data-at="users">الأعضاء والأدمن</button>' +
         '<button type="button" class="subtab ' + (state.adminSubtab === "updates" ? "active" : "") + '" data-at="updates">التحديثات</button>' +
@@ -1456,6 +1456,83 @@
       renderApp();
     } else {
       renderApp();
+    }
+  });
+})();
+
+
+// === تحديثات السلاسل والدورات، شريط التقدم، ومرفقات الإشراف (PDF وصور) ===
+(function () {
+  window.getContentTypeLabel = function (type) {
+    return type === 'course' ? 'دورة' : 'سلسلة';
+  };
+
+  window.renderCourseProgressBar = function (completedCount, totalCount) {
+    const total = Math.max(0, Number(totalCount) || 0);
+    const completed = Math.min(total, Math.max(0, Number(completedCount) || 0));
+    const pct = total > 0 ? Math.round((completed / total) * 100) : 0;
+    return `
+      <div class="course-progress-wrapper" data-progress="${pct}">
+        <div class="course-progress-header">
+          <span>تقدم الدورة: ${completed} / ${total}</span>
+          <span>${pct}%</span>
+        </div>
+        <div class="course-progress-bar">
+          <div class="course-progress-fill" style="width:${pct}%;"></div>
+        </div>
+      </div>
+    `;
+  };
+
+  window.downloadSupervisionAttachment = function (urlOrData, fileName) {
+    if (!urlOrData) return;
+    const link = document.createElement('a');
+    link.href = urlOrData;
+    link.download = fileName || 'attachment';
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  window.handleSupervisionFileUpload = async function (file, kind) {
+    if (!file) return null;
+    if (kind === 'pdf' && file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
+      alert('يرجى اختيار ملف PDF صالح.');
+      return null;
+    }
+    if (kind === 'image' && !file.type.startsWith('image/')) {
+      alert('يرجى اختيار صورة صالحة.');
+      return null;
+    }
+    if (window.FirebaseService && typeof window.FirebaseService.uploadSupervisionAttachment === 'function') {
+      return await window.FirebaseService.uploadSupervisionAttachment(file, kind);
+    }
+    return {
+      name: file.name,
+      kind,
+      size: file.size,
+      url: URL.createObjectURL(file)
+    };
+  };
+
+  document.addEventListener('DOMContentLoaded', function () {
+    const pdfInput = document.getElementById('supervisionPdfInput');
+    const imgInput = document.getElementById('supervisionImageInput');
+    if (pdfInput) {
+      pdfInput.addEventListener('change', async function (e) {
+        const file = e.target.files && e.target.files[0];
+        if (file) await window.handleSupervisionFileUpload(file, 'pdf');
+        e.target.value = '';
+      });
+    }
+    if (imgInput) {
+      imgInput.addEventListener('change', async function (e) {
+        const file = e.target.files && e.target.files[0];
+        if (file) await window.handleSupervisionFileUpload(file, 'image');
+        e.target.value = '';
+      });
     }
   });
 })();

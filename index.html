@@ -185,5 +185,24 @@
   </script>
   <script src="firebase-service.js"></script>
   <script src="app.js"></script>
+
+<!-- نوع السلسلة أو الدورة -->
+<div class="series-type-control" id="seriesTypeControl" style="display:none;">
+  <label for="seriesTypeSelect">نوع المحتوى:</label>
+  <select id="seriesTypeSelect" name="seriesType">
+    <option value="series">سلسلة</option>
+    <option value="course">دورة</option>
+  </select>
+</div>
+
+
+<!-- إرسال ملفات PDF وصور للإشراف -->
+<div class="supervision-attachments-bar" id="supervisionAttachmentsBar" style="display:none;">
+  <label class="btn-upload-pdf" for="supervisionPdfInput">إرسال PDF للإشراف</label>
+  <input type="file" id="supervisionPdfInput" accept="application/pdf,.pdf" style="display:none;" />
+  <label class="btn-upload-img" for="supervisionImageInput">إرسال صورة للإشراف</label>
+  <input type="file" id="supervisionImageInput" accept="image/*" style="display:none;" />
+</div>
+
 </body>
 </html>

@@ -124,7 +124,7 @@
         {
           id: "c_demo_1",
           title: "دورة تجريبية — المحاضرات التأسيسية",
-          description: "هذا محتوى تجريبي لمعاينة شكل الدورات. يمكنك تعديله أو حذفه وإضافة الدورات الحقيقية لـ د. أحمد يحيى إسماعيل رحمه الله من لوحة الأدمن.",
+          description: "هذا محتوى تجريبي لمعاينة شكل السلاسل والدورات. يمكنك تعديله أو حذفه وإضافة السلاسل والدورات الحقيقية لـ د. أحمد يحيى إسماعيل رحمه الله من لوحة الأدمن.",
           category: "عام",
           coverUrl: "",
           order: 1,
@@ -941,3 +941,22 @@
     ? createFirebaseService()
     : createDemoService();
 })();
+
+
+// === دعم تصنيف السلسلة/الدورة ورفع/تنزيل مرفقات الإشراف (PDF وصور) ===
+if (typeof window !== 'undefined') {
+  window.FirebaseService = window.FirebaseService || {};
+  if (typeof window.FirebaseService.uploadSupervisionAttachment !== 'function') {
+    window.FirebaseService.uploadSupervisionAttachment = async function (file, kind) {
+      const safeName = `${Date.now()}_${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
+      const folder = kind === 'pdf' ? 'supervision_pdfs' : 'supervision_images';
+      if (window.firebase && window.firebase.storage) {
+        const ref = window.firebase.storage().ref().child(`${folder}/${safeName}`);
+        const snap = await ref.put(file);
+        const url = await snap.ref.getDownloadURL();
+        return { name: file.name, kind, url, uploadedAt: Date.now() };
+      }
+      return { name: file.name, kind, url: URL.createObjectURL(file), uploadedAt: Date.now() };
+    };
+  }
+}
