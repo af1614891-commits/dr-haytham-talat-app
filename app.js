@@ -257,8 +257,24 @@
         } else {
           showToast("أنت تستخدم أحدث إصدار حالياً (v" + state.appInfo.versionName + ")");
         }
+      } else {
+        maybeAutoShowUpdateModal();
       }
     });
+  }
+
+  
+  function maybeAutoShowUpdateModal() {
+    var u = state.availableUpdate;
+    if (!u || !state.appInfo || Number(u.versionCode) <= Number(state.appInfo.versionCode)) return;
+    var key = "auto_update_shown_vc_" + String(u.versionCode);
+    if (sessionStorage.getItem(key) === "1") return;
+    sessionStorage.setItem(key, "1");
+    setTimeout(function () {
+      if (typeof openUpdateModal === "function") {
+        openUpdateModal();
+      }
+    }, 650);
   }
 
   function renderUpdateBanner() {
@@ -535,7 +551,7 @@
         }).join("") +
       '</div>' +
       '<div class="section-header">' +
-        '<h3 class="section-title">السلاسل والسلاسل والدورات</h3>' +
+        '<h3 class="section-title">السلاسل والدورات</h3>' +
         (isAdmin() ? '<button id="btn-home-add-course" type="button" class="btn btn-primary btn-sm">+ دورة جديدة</button>' : '') +
       '</div>' +
       coursesHtml;
@@ -1581,3 +1597,157 @@
     }
   });
 })();
+
+
+  // === رسالة عامة من الأدمن الرئيسي (المالك) عند فتح التطبيق ===
+  window.ownerBroadcastState = window.ownerBroadcastState || { loaded: false, data: null };
+
+  window.saveOwnerBroadcast = async function (payload) {
+    var title = (payload && payload.title ? String(payload.title) : "رسالة من إدارة المكتبة").trim();
+    var message = (payload && payload.message ? String(payload.message) : "").trim();
+    var active = payload && payload.active !== undefined ? Boolean(payload.active) : true;
+    var broadcastId = "bc_" + Date.now();
+    var docData = {
+      id: broadcastId,
+      title: title || "رسالة من إدارة المكتبة",
+      message: message,
+      active: active && Boolean(message),
+      updatedAt: new Date().toISOString()
+    };
+    try {
+      if (window.firebase && firebase.firestore && window.db) {
+        await window.db.collection("app_config").doc("broadcast").set(docData, { merge: true });
+      }
+    } catch (e) {
+      console.warn("Firestore broadcast save fallback:", e);
+    }
+    try {
+      localStorage.setItem("owner_broadcast_doc_v1", JSON.stringify(docData));
+      localStorage.removeItem("owner_broadcast_dismissed_id");
+    } catch (e) {}
+    return docData;
+  };
+
+  window.showOwnerBroadcastModal = function (docData) {
+    if (!docData || !docData.active || !docData.message) return;
+    if (document.getElementById("owner-broadcast-modal")) return;
+    var overlay = document.createElement("div");
+    overlay.id = "owner-broadcast-modal";
+    overlay.style.cssText = "position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,0.72);display:flex;align-items:center;justify-content:center;padding:18px;";
+    overlay.innerHTML =
+      '<div style="width:100%;max-width:440px;background:#0f1d24;color:#f4f7f8;border:1px solid rgba(212,175,55,0.45);border-radius:18px;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,0.5);text-align:right;direction:rtl;">' +
+        '<div style="font-size:1.05rem;font-weight:700;color:#e6c86e;margin-bottom:10px;">📢 ' + escapeHtml(docData.title || "رسالة من إدارة المكتبة") + '</div>' +
+        '<div style="font-size:0.95rem;line-height:1.7;white-space:pre-wrap;margin-bottom:18px;color:#e8eef0;">' + escapeHtml(docData.message) + '</div>' +
+        '<button type="button" id="owner-broadcast-ok-btn" class="btn btn-gold" style="width:100%;padding:11px;border-radius:12px;font-weight:700;">تم الاطلاع</button>' +
+      '</div>';
+    document.body.appendChild(overlay);
+    document.getElementById("owner-broadcast-ok-btn").addEventListener("click", function () {
+      try {
+        localStorage.setItem("owner_broadcast_dismissed_id", String(docData.id || docData.updatedAt || "v1"));
+      } catch (e) {}
+      overlay.remove();
+    });
+  };
+
+  async function checkOwnerBroadcastOnLaunch() {
+    var docData = null;
+    try {
+      if (window.firebase && firebase.firestore && window.db) {
+        var snap = await window.db.collection("app_config").doc("broadcast").get();
+        if (snap && snap.exists) docData = snap.data();
+      }
+    } catch (e) {}
+    if (!docData) {
+      try {
+        var raw = localStorage.getItem("owner_broadcast_doc_v1");
+        if (raw) docData = JSON.parse(raw);
+      } catch (e) {}
+    }
+    if (!docData || !docData.active || !docData.message) return;
+    var currentId = String(docData.id || docData.updatedAt || "v1");
+    var dismissed = "";
+    try { dismissed = localStorage.getItem("owner_broadcast_dismissed_id") || ""; } catch (e) {}
+    if (dismissed === currentId) return;
+    window.showOwnerBroadcastModal(docData);
+  }
+
+  // إزالة أزرار إرسال PDF/صورة الخارجية من محفوظاتي والأدمن وإبقاؤها داخل الإشراف فقط
+  function enforceSupervisionOnlyUploadBars() {
+    var buttons = Array.prototype.slice.call(document.querySelectorAll("button, a"));
+    buttons.forEach(function (el) {
+      var txt = (el.textContent || "").trim();
+      if (txt === "إرسال PDF للإشراف" || txt === "إرسال صورة للإشراف") {
+        var insideSupervision = el.closest("#tab-support, #support-view, [data-tab='support'], .support-section, #new-ticket-modal, .modal");
+        var insideSavedOrAdmin = el.closest("#tab-saved, #saved-view, #tab-admin, #admin-view, [data-tab='saved'], [data-tab='admin']");
+        if (insideSavedOrAdmin || !insideSupervision) {
+          var wrap = el.closest(".support-upload-bar, .upload-actions-bar, .quick-upload-bar");
+          if (wrap && wrap.querySelectorAll("button").length <= 3) {
+            wrap.remove();
+          } else {
+            el.remove();
+          }
+        }
+      }
+    });
+  }
+
+  // إضافة قسم رسالة المالك العامة داخل لوحة الأدمن
+  function injectOwnerBroadcastAdminCard() {
+    var adminContainer = document.querySelector("#tab-admin, #admin-view, [data-section='admin']");
+    if (!adminContainer || document.getElementById("owner-broadcast-admin-card")) return;
+    var isOwner = false;
+    try {
+      var u = (typeof state !== "undefined" && state.user) || window.currentUser || null;
+      isOwner = Boolean(u && (u.role === "owner" || u.isOwner === true || String(u.email || "").toLowerCase().includes("z92493425")));
+    } catch (e) {}
+    if (!isOwner) return;
+
+    var card = document.createElement("div");
+    card.id = "owner-broadcast-admin-card";
+    card.className = "card";
+    card.style.cssText = "margin-top:16px;padding:16px;border:1px solid rgba(212,175,55,0.35);border-radius:14px;";
+    card.innerHTML =
+      '<h3 class="section-title" style="margin-bottom:8px;">📢 رسالة عامة لكل المستخدمين (تظهر عند فتح التطبيق)</h3>' +
+      '<input id="owner-bc-title" type="text" placeholder="عنوان الرسالة (مثال: تنويه هام)" style="width:100%;margin-bottom:8px;padding:10px;border-radius:10px;" />' +
+      '<textarea id="owner-bc-msg" rows="3" placeholder="اكتب الرسالة التي ستظهر لكل مستخدم أول ما يفتح التطبيق..." style="width:100%;margin-bottom:10px;padding:10px;border-radius:10px;"></textarea>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+        '<button type="button" id="owner-bc-publish" class="btn btn-gold">نشر للجميع الآن</button>' +
+        '<button type="button" id="owner-bc-clear" class="btn btn-ghost">إيقاف الرسالة</button>' +
+      '</div>';
+    adminContainer.appendChild(card);
+
+    document.getElementById("owner-bc-publish").addEventListener("click", async function () {
+      var t = document.getElementById("owner-bc-title").value;
+      var m = document.getElementById("owner-bc-msg").value;
+      if (!m.trim()) {
+        if (typeof showToast === "function") showToast("اكتب نص الرسالة أولاً");
+        return;
+      }
+      await window.saveOwnerBroadcast({ title: t, message: m, active: true });
+      if (typeof showToast === "function") showToast("تم نشر الرسالة العامة لجميع المستخدمين");
+    });
+
+    document.getElementById("owner-bc-clear").addEventListener("click", async function () {
+      await window.saveOwnerBroadcast({ title: "", message: "", active: false });
+      if (typeof showToast === "function") showToast("تم إيقاف الرسالة العامة");
+    });
+  }
+
+  var observer = new MutationObserver(function () {
+    enforceSupervisionOnlyUploadBars();
+    injectOwnerBroadcastAdminCard();
+    document.querySelectorAll("h1, h2, h3, .section-title").forEach(function (el) {
+      if (el.textContent && el.textContent.indexOf("السلاسل والسلاسل والدورات") !== -1) {
+        el.textContent = el.textContent.replace(/السلاسل والسلاسل والدورات/g, "السلاسل والدورات");
+      }
+    });
+  });
+
+  document.addEventListener("DOMContentLoaded", function () {
+    enforceSupervisionOnlyUploadBars();
+    injectOwnerBroadcastAdminCard();
+    setTimeout(checkOwnerBroadcastOnLaunch, 900);
+    if (document.body) {
+      observer.observe(document.body, { childList: true, subtree: true });
+    }
+  });
