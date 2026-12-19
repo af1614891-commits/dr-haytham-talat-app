@@ -1,9 +1,9 @@
 {
   "appName": "مكتبة د. هيثم طلعت",
   "applicationId": "com.drhaithamtalaat.academy",
-  "versionName": "1.0.17",
-  "versionCode": 18,
+  "versionName": "1.0.18",
+  "versionCode": 19,
   "forceUpdate": false,
-  "changelog": "ربط فحص التحديثات مباشرة بملف version.json على GitHub لإظهار شريط التحديث الجديد وتشغيل زر البحث اليدوي بشكل صحيح.",
+  "changelog": "إضافة مشغّل فيديو مدمج داخل التطبيق (لا يحولك لليوتيوب تلقائياً) مع زر وضع الصوت فقط وزر اختياري للفتح في يوتيوب.",
   "apkUrl": ""
 }

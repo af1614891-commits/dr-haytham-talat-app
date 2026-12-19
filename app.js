@@ -31,7 +31,7 @@
   );
 
   const state = {
-    appMeta: { repo: "", releaseJsonUrl: "", versionName: "1.0.17", versionCode: 18 },
+    appMeta: { repo: "", releaseJsonUrl: "", versionName: "1.0.18", versionCode: 19 },
     installedVersionCode: 1,
     installedVersionName: "1.0.0",
     latestRelease: null,
@@ -1576,8 +1576,8 @@
 
 
 ;(function initGitHubAutoUpdateCheckerV15() {
-  const CURRENT_VERSION_CODE = 18;
-  const CURRENT_VERSION_NAME = "1.0.17";
+  const CURRENT_VERSION_CODE = 19;
+  const CURRENT_VERSION_NAME = "1.0.18";
   const DISMISSED_KEY = "ht_dismissed_update_code";
 
   // Clear old dismissed flag if current installed version caught up or surpassed it
@@ -1945,4 +1945,123 @@
     });
     obs.observe(document.body, { childList: true, subtree: true });
   });
+})();
+
+
+;(function initBuiltInVideoPlayerV18() {
+  const AUDIO_MODE_KEY = "ht_audio_only_mode_v1";
+
+  function extractYouTubeId(url) {
+    if (!url) return "";
+    const m = String(url).match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([A-Za-z0-9_-]{11})/);
+    return m ? m[1] : "";
+  }
+
+  function isAudioMode() {
+    try { return localStorage.getItem(AUDIO_MODE_KEY) === "1"; } catch (_) { return false; }
+  }
+
+  function ensurePlayerModal() {
+    let modal = document.getElementById("htPlayerModal");
+    if (modal) return modal;
+    modal = document.createElement("div");
+    modal.id = "htPlayerModal";
+    modal.innerHTML = `
+      <div class="ht-player-sheet">
+        <div class="ht-player-header">
+          <div class="ht-player-title" id="htPlayerTitle">مشاهدة المحاضرة</div>
+          <button type="button" class="ht-player-close" id="htPlayerCloseBtn">إغلاق</button>
+        </div>
+        <div class="ht-player-frame-wrap">
+          <iframe id="htPlayerIframe" src="about:blank" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+        </div>
+        <div class="ht-player-actions">
+          <button type="button" class="ht-player-btn" id="htPlayerAudioBtn">🎧 وضع الصوت فقط</button>
+          <a class="ht-player-btn yt-ext" id="htPlayerYtLink" href="#" target="_blank" rel="noopener">↗ فتح في يوتيوب</a>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+
+    const closeModal = () => {
+      modal.classList.remove("open");
+      document.getElementById("htPlayerIframe").src = "about:blank";
+    };
+    document.getElementById("htPlayerCloseBtn").onclick = closeModal;
+    modal.addEventListener("click", (ev) => {
+      if (ev.target === modal) closeModal();
+    });
+
+    const audioBtn = document.getElementById("htPlayerAudioBtn");
+    audioBtn.onclick = () => {
+      const next = !isAudioMode();
+      try { localStorage.setItem(AUDIO_MODE_KEY, next ? "1" : "0"); } catch (_) {}
+      modal.classList.toggle("audio-only", next);
+      audioBtn.textContent = next ? "🎧 وضع الصوت مُفعّل (اضغط للفيديو)" : "🎧 وضع الصوت فقط";
+      if (typeof window.showToast === "function") {
+        window.showToast(next ? "تم تفعيل وضع الصوت فقط" : "تم العودة لوضع الفيديو");
+      }
+    };
+    return modal;
+  }
+
+  window.htOpenVideoPlayer = function(title, urlOrId) {
+    const modal = ensurePlayerModal();
+    let vid = "";
+    let fullUrl = "";
+    if (/^[A-Za-z0-9_-]{11}$/.test(String(urlOrId || ""))) {
+      vid = String(urlOrId);
+      fullUrl = `https://www.youtube.com/watch?v=${vid}`;
+    } else {
+      fullUrl = String(urlOrId || "");
+      vid = extractYouTubeId(fullUrl);
+    }
+    if (!vid) {
+      if (fullUrl) window.open(fullUrl, "_blank");
+      return;
+    }
+
+    document.getElementById("htPlayerTitle").textContent = title || "مشاهدة المحاضرة";
+    document.getElementById("htPlayerIframe").src = `https://www.youtube.com/embed/${vid}?autoplay=1&rel=0&playsinline=1`;
+    document.getElementById("htPlayerYtLink").href = fullUrl || `https://www.youtube.com/watch?v=${vid}`;
+
+    const audioOn = isAudioMode();
+    modal.classList.toggle("audio-only", audioOn);
+    document.getElementById("htPlayerAudioBtn").textContent = audioOn
+      ? "🎧 وضع الصوت مُفعّل (اضغط للفيديو)"
+      : "🎧 وضع الصوت فقط";
+
+    modal.classList.add("open");
+  };
+
+  // Capture clicks on video cards or YouTube watch links BEFORE external navigation
+  document.addEventListener("click", (e) => {
+    const ytLink = e.target.closest('a[href*="youtube.com/watch"], a[href*="youtu.be/"], a[href*="youtube.com/shorts/"]');
+    if (ytLink && !ytLink.closest("#htPlayerModal")) {
+      const href = ytLink.getAttribute("href") || "";
+      const vid = extractYouTubeId(href);
+      if (vid) {
+        e.preventDefault();
+        e.stopPropagation();
+        const card = ytLink.closest(".video-card");
+        const titleEl = card ? card.querySelector(".video-title") : null;
+        window.htOpenVideoPlayer((titleEl && titleEl.textContent.trim()) || ytLink.textContent.trim(), href);
+        return;
+      }
+    }
+
+    const playEl = e.target.closest("[data-play-video]");
+    if (playEl && !playEl.closest("#htPlayerModal") && window.state && Array.isArray(window.state.videos)) {
+      const id = playEl.getAttribute("data-play-video");
+      const v = window.state.videos.find((x) => String(x.id) === String(id));
+      if (v) {
+        const src = v.videoId || v.videoUrl || v.url || "";
+        if (src) {
+          e.preventDefault();
+          e.stopPropagation();
+          window.htOpenVideoPlayer(v.title || "محاضرة", src);
+        }
+      }
+    }
+  }, true);
 })();
