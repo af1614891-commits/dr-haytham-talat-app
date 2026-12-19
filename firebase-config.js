@@ -1,31 +1,28 @@
 /**
  * إعدادات التطبيق و Firebase
  * -------------------------
- * 1) طالما القيم التالية ما زالت تحتوي على YOUR_ ، يعمل التطبيق تلقائياً في
- *    "وضع المعاينة التجريبي" على الجهاز حتى تتمكن من تجربة كل الشاشات فوراً.
- * 2) عند لصق بيانات مشروع Firebase الحقيقي هنا، ينتقل التطبيق تلقائياً
- *    إلى الوضع السحابي الكامل (حسابات حقيقية + دورات + أدمن + رسائل إشراف).
+ * مربوط بمشروع Firebase الفعلي (dr-ahmed-yahia-app)
+ * وتحديثات GitHub Releases التلقائية.
  */
 window.APP_CONFIG = {
   appName: "مكتبة د. أحمد يحيى إسماعيل",
   shortName: "د. أحمد يحيى إسماعيل",
   memorialLine: "رحمه الله وغفر له — علمٌ يُنتفع به",
 
-  // ضع هنا إيميلك الحقيقي الذي سيحصل تلقائياً على صلاحية المالك (super_admin)
-  ownerEmail: "YOUR_OWNER_EMAIL@gmail.com",
+  // إيميل المالك (super_admin) مطابق لما في firestore.rules
+  ownerEmail: "af1614891@gmail.com",
 
   // رابط ملف release-version.json على GitHub Releases للفحص التلقائي للتحديثات
-  // مثال: "https://github.com/USERNAME/REPO/releases/latest/download/release-version.json"
-  defaultUpdateJsonUrl: "",
+  defaultUpdateJsonUrl: "https://github.com/af1614891-commits/dr-ahmed-yahya-app/releases/latest/download/release-version.json",
 
   // بيانات تطبيق الويب من Firebase Console -> Project Settings -> Your Apps
   firebase: {
-    apiKey: "YOUR_API_KEY",
-    authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
-    projectId: "YOUR_PROJECT_ID",
-    storageBucket: "YOUR_PROJECT_ID.appspot.com",
-    messagingSenderId: "YOUR_SENDER_ID",
-    appId: "YOUR_APP_ID"
+    apiKey: "AIzaSyC6Q63GiPa0EEsGbPx_aM4JdgjU3XQqxws",
+    authDomain: "dr-ahmed-yahia-app.firebaseapp.com",
+    projectId: "dr-ahmed-yahia-app",
+    storageBucket: "dr-ahmed-yahia-app.firebasestorage.app",
+    messagingSenderId: "920604594431",
+    appId: "1:920604594431:web:0a96570c2a30b9d07b3cca"
   }
 };
 
