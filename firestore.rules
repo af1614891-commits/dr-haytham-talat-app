@@ -1,0 +1,89 @@
+// =========================================================================
+// قواعد Firestore الخاصة بتطبيق (مكتبة د. هيثم طلعت) — مشروع مشترك
+// =========================================================================
+// تحذير مهم جداً:
+// لا تمسح ولا تستبدل القواعد القديمة الخاصة بتطبيق د. أحمد يحيى!
+// افتح Firebase Console -> مشروع (dr-ahmed-yahia-app) -> Firestore Database -> Rules
+// ثم انسخ الجزء التالي فقط والصقه **داخل** القوس:
+//   match /databases/{database}/documents {
+//       ... (اترك قواعد د. أحمد يحيى كما هي) ...
+//       <<< الصق الكود اللي تحت هنا >>>
+//   }
+// (وضعه قبل أي سطر catch-all مثل: match /{document=**} { allow read, write: if false; })
+// ثم اضغط Publish.
+// =========================================================================
+
+    function htIsSignedIn() {
+      return request.auth != null;
+    }
+
+    function htIsOwnerEmail() {
+      return htIsSignedIn()
+        && ('email' in request.auth.token)
+        && request.auth.token.email == 'af1614891@gmail.com';
+    }
+
+    function htUserDoc(uid) {
+      return get(/databases/$(database)/documents/ht_users/$(uid)).data;
+    }
+
+    function htHasRole(roles) {
+      return htIsSignedIn()
+        && exists(/databases/$(database)/documents/ht_users/$(request.auth.uid))
+        && (htUserDoc(request.auth.uid).role in roles);
+    }
+
+    function htIsSuperAdmin() {
+      return htIsOwnerEmail() || htHasRole(['super_admin', 'superadmin']);
+    }
+
+    function htIsAdmin() {
+      return htIsSuperAdmin() || htHasRole(['admin']);
+    }
+
+    // حسابات وأدوار تطبيق د. هيثم طلعت (معزولة تماماً عن users الخاصة بالتطبيق الآخر)
+    match /ht_users/{userId} {
+      allow read: if htIsSignedIn() && (request.auth.uid == userId || htIsAdmin());
+
+      allow create: if htIsSignedIn()
+        && request.auth.uid == userId
+        && (
+          request.resource.data.role == 'user'
+          || (htIsOwnerEmail() && request.resource.data.role in ['super_admin', 'superadmin'])
+        );
+
+      allow update: if htIsSignedIn() && (
+        (request.auth.uid == userId
+          && request.resource.data.role == resource.data.role)
+        || htIsSuperAdmin()
+        || (htIsAdmin()
+          && !(resource.data.role in ['super_admin', 'superadmin'])
+          && request.resource.data.role in ['user', 'admin'])
+      );
+
+      allow delete: if htIsSuperAdmin();
+    }
+
+    // دورات وسلاسل د. هيثم طلعت
+    match /ht_courses/{courseId} {
+      allow read: if htIsSignedIn();
+      allow create, update, delete: if htIsAdmin();
+    }
+
+    // محاضرات وفيديوهات د. هيثم طلعت
+    match /ht_videos/{videoId} {
+      allow read: if htIsSignedIn();
+      allow create, update, delete: if htIsAdmin();
+    }
+
+    // كتب د. هيثم طلعت
+    match /ht_books/{bookId} {
+      allow read: if htIsSignedIn();
+      allow create, update, delete: if htIsAdmin();
+    }
+
+    // التنبيهات العامة لتطبيق د. هيثم طلعت
+    match /ht_appMeta/{docId} {
+      allow read: if htIsSignedIn();
+      allow create, update, delete: if htIsAdmin();
+    }

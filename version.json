@@ -1,0 +1,8 @@
+{
+  "appName": "مكتبة د. هيثم طلعت",
+  "applicationId": "com.drhaithamtalaat.academy",
+  "versionName": "1.0.2",
+  "versionCode": 3,
+  "forceUpdate": false,
+  "changelog": "عزل كامل لبيانات ومستخدمي وأدمن مكتبة د. هيثم طلعت داخل مجموعات ht_* للعمل على نفس مشروع Firebase الحالي (dr-ahmed-yahia-app) بدون أي تداخل."
+}
