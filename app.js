@@ -31,7 +31,7 @@
   );
 
   const state = {
-    appMeta: { repo: "", releaseJsonUrl: "", versionName: "1.0.13", versionCode: 14 },
+    appMeta: { repo: "", releaseJsonUrl: "", versionName: "1.0.14", versionCode: 15 },
     installedVersionCode: 1,
     installedVersionName: "1.0.0",
     latestRelease: null,
@@ -1576,8 +1576,8 @@
 
 
 ;(function initGitHubAutoUpdateCheckerV12() {
-  const CURRENT_VERSION_CODE = 14;
-  const CURRENT_VERSION_NAME = "1.0.13";
+  const CURRENT_VERSION_CODE = 15;
+  const CURRENT_VERSION_NAME = "1.0.14";
 
   // Check relative version.json (works on GitHub Pages & APK WebView pointing to Pages)
   async function checkForAppUpdate(silent = true) {

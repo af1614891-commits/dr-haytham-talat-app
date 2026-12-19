@@ -1320,3 +1320,80 @@ header.topbar, .topbar {
   z-index: 3;
   letter-spacing: 0.2px;
 }
+
+
+/* === v1.0.14 YouTube-Style Full-Width Rectangular Video Feed === */
+#homeVideosList,
+.videos-list,
+#videosList {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 14px !important;
+}
+
+#homeVideosList .video-card,
+.videos-list .video-card,
+#videosList .video-card {
+  width: 100% !important;
+  margin: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  border-radius: 14px !important;
+  overflow: hidden !important;
+  background: var(--card, #141c24) !important;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25) !important;
+}
+
+#homeVideosList .video-thumb-wrap,
+.videos-list .video-thumb-wrap,
+#videosList .video-thumb-wrap {
+  width: 100% !important;
+  aspect-ratio: 16 / 9 !important;
+  height: auto !important;
+  border-radius: 0 !important;
+}
+
+#homeVideosList .video-thumb-wrap img,
+.videos-list .video-thumb-wrap img,
+#videosList .video-thumb-wrap img {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  display: block !important;
+}
+
+#homeVideosList .video-body,
+.videos-list .video-body,
+#videosList .video-body {
+  padding: 10px 12px 12px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 6px !important;
+}
+
+#homeVideosList .video-title,
+.videos-list .video-title,
+#videosList .video-title {
+  font-size: 14.5px !important;
+  font-weight: 700 !important;
+  line-height: 1.45 !important;
+  display: -webkit-box !important;
+  -webkit-line-clamp: 2 !important;
+  -webkit-box-orient: vertical !important;
+  overflow: hidden !important;
+}
+
+#homeVideosList .play-circle,
+.videos-list .play-circle,
+#videosList .play-circle {
+  width: 46px !important;
+  height: 46px !important;
+}
+
+#homeVideosList .badge,
+.videos-list .badge,
+#videosList .badge {
+  font-size: 11px !important;
+  padding: 3px 9px !important;
+  align-self: flex-start !important;
+}
