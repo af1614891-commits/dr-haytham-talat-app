@@ -838,7 +838,7 @@
     );
   }
 
-  function renderSupportView() { {
+  function renderSupportView() {
     var root = $("view-support");
 
     if (state.activeTicketId) {
@@ -879,7 +879,7 @@
               '</div>';
             }).join("") +
           '</div>' +
-          ''<form id="chat-reply-form" class="chat-composer">' +  '<textarea id="chat-reply-input" class="textarea" placeholder="' + (adminReplying ? "اكتب رد الإشراف هنا..." : "اكتب ردك هنا...") + '"></textarea>' +  '<button type="submit" class="btn btn-primary">إرسال</button>' +'</form>' +' +
+          '<form id="chat-reply-form" class="chat-composer">' +  '<textarea id="chat-reply-input" class="textarea" placeholder="' + (adminReplying ? "اكتب رد الإشراف هنا..." : "اكتب ردك هنا...") + '"></textarea>' +  '<button type="submit" class="btn btn-primary">إرسال</button>' +'</form>' +' +
         '</div>';
 
       var statusBtn = root.querySelector("#btn-toggle-ticket-status");
