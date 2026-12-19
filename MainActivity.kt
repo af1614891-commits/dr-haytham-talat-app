@@ -106,6 +106,10 @@ class MainActivity : AppCompatActivity() {
                 view: WebView,
                 request: WebResourceRequest
             ): Boolean {
+                val reqUrl = request?.url?.toString() ?: ""
+                if (reqUrl.contains("youtube.com/embed") || reqUrl.contains("youtube-nocookie.com/embed")) {
+                    return false
+                }
                 val url = request.url.toString()
                 if (url.startsWith("https://appassets.androidplatform.net/")) {
                     return false

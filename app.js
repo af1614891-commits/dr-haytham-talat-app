@@ -31,7 +31,7 @@
   );
 
   const state = {
-    appMeta: { repo: "", releaseJsonUrl: "", versionName: "1.0.19", versionCode: 20 },
+    appMeta: { repo: "", releaseJsonUrl: "", versionName: "1.0.20", versionCode: 21 },
     installedVersionCode: 1,
     installedVersionName: "1.0.0",
     latestRelease: null,
@@ -1576,8 +1576,8 @@
 
 
 ;(function initGitHubAutoUpdateCheckerV15() {
-  const CURRENT_VERSION_CODE = 20;
-  const CURRENT_VERSION_NAME = "1.0.19";
+  const CURRENT_VERSION_CODE = 21;
+  const CURRENT_VERSION_NAME = "1.0.20";
   const DISMISSED_KEY = "ht_dismissed_update_code";
 
   // Clear old dismissed flag if current installed version caught up or surpassed it
@@ -2068,8 +2068,8 @@
 
 
 ;(function initCleanUnifiedUpdaterV19() {
-  const CURRENT_CODE = 20;
-  const CURRENT_NAME = "1.0.19";
+  const CURRENT_CODE = 21;
+  const CURRENT_NAME = "1.0.20";
   const REMOTE_URL = "https://raw.githubusercontent.com/af1614891-commits/dr-haytham-talat-app/main/version.json";
   const FALLBACK_URL = "https://github.com/af1614891-commits/dr-haytham-talat-app/releases/latest";
 
@@ -2167,4 +2167,51 @@
     // Auto-check on startup
     setTimeout(() => window.checkForAppUpdate(false), 1800);
   });
+})();
+
+
+;(function initHardYouTubeInterceptV20() {
+  function extractYouTubeId(url) {
+    if (!url) return "";
+    const m = String(url).match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/|live\/))([A-Za-z0-9_-]{11})/);
+    return m ? m[1] : "";
+  }
+
+  // Override window.open so any JS calling window.open("https://youtube.com/...") opens internal player instead
+  const origOpen = window.open;
+  window.open = function(url, target, features) {
+    const s = String(url || "");
+    const vid = extractYouTubeId(s);
+    if (vid && typeof window.htOpenVideoPlayer === "function") {
+      window.htOpenVideoPlayer("مشاهدة المحاضرة", s);
+      return null;
+    }
+    return origOpen ? origOpen.call(window, url, target, features) : null;
+  };
+
+  // Capture clicks on any element inside .video-card (except explicit external button)
+  document.addEventListener("click", (e) => {
+    if (e.target.closest("#htPlayerModal")) return;
+    const card = e.target.closest(".video-card");
+    if (!card) return;
+    if (e.target.closest("[data-external-only], .ht-ext-only")) return;
+
+    // Try to find video ID from data attributes or inner link
+    let vid = card.getAttribute("data-video-id") || card.getAttribute("data-play-video") || "";
+    const link = card.querySelector('a[href*="youtube.com"], a[href*="youtu.be"]');
+    if (!vid && link) {
+      vid = extractYouTubeId(link.getAttribute("href") || "");
+    }
+    if (!vid && window.state && Array.isArray(window.state.videos)) {
+      const id = card.getAttribute("data-id") || card.getAttribute("data-play-video") || "";
+      const found = window.state.videos.find((x) => String(x.id) === String(id));
+      if (found) vid = found.videoId || extractYouTubeId(found.videoUrl || found.url || "");
+    }
+    if (vid && typeof window.htOpenVideoPlayer === "function") {
+      e.preventDefault();
+      e.stopPropagation();
+      const titleEl = card.querySelector(".video-title, h3, h4");
+      window.htOpenVideoPlayer((titleEl && titleEl.textContent.trim()) || "مشاهدة المحاضرة", vid);
+    }
+  }, true);
 })();
