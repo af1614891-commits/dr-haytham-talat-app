@@ -31,7 +31,7 @@
   );
 
   const state = {
-    appMeta: { repo: "", releaseJsonUrl: "", versionName: "1.0.15", versionCode: 16 },
+    appMeta: { repo: "", releaseJsonUrl: "", versionName: "1.0.16", versionCode: 17 },
     installedVersionCode: 1,
     installedVersionName: "1.0.0",
     latestRelease: null,
@@ -1576,8 +1576,8 @@
 
 
 ;(function initGitHubAutoUpdateCheckerV15() {
-  const CURRENT_VERSION_CODE = 16;
-  const CURRENT_VERSION_NAME = "1.0.15";
+  const CURRENT_VERSION_CODE = 17;
+  const CURRENT_VERSION_NAME = "1.0.16";
   const DISMISSED_KEY = "ht_dismissed_update_code";
 
   // Clear old dismissed flag if current installed version caught up or surpassed it
@@ -1700,5 +1700,248 @@
       window.__htNewBadgeTimer = setTimeout(applyNewBadges, 120);
     });
     observer.observe(document.body, { childList: true, subtree: true });
+  });
+})();
+
+
+;(function initProFeaturesV16() {
+  const CONTINUE_KEY = "ht_continue_watching_v1";
+  const AUDIO_MODE_KEY = "ht_audio_only_mode_v1";
+
+  // --- A. Continue Watching ---
+  function saveContinueWatching(video) {
+    if (!video || !video.id) return;
+    try {
+      localStorage.setItem(CONTINUE_KEY, JSON.stringify({
+        id: String(video.id),
+        title: video.title || "محاضرة",
+        thumbUrl: video.thumbUrl || "",
+        series: video.series || video.topic || "",
+        savedAt: Date.now()
+      }));
+      renderContinueBar();
+    } catch (_) {}
+  }
+
+  function renderContinueBar() {
+    const home = document.querySelector(".tab-panel") || document.getElementById("tabHome") || document.body;
+    if (!home) return;
+    let raw = null;
+    try { raw = JSON.parse(localStorage.getItem(CONTINUE_KEY) || "null"); } catch (_) {}
+    let bar = document.getElementById("htContinueBar");
+    if (!raw || !raw.id) {
+      if (bar) bar.remove();
+      return;
+    }
+    if (!bar) {
+      bar = document.createElement("div");
+      bar.id = "htContinueBar";
+      bar.className = "ht-continue-bar";
+      const anchor = document.querySelector(".hero-stats, .stats-grid");
+      if (anchor && anchor.parentNode) {
+        anchor.parentNode.insertBefore(bar, anchor.nextSibling);
+      } else {
+        home.prepend(bar);
+      }
+    }
+    bar.innerHTML = `
+      <img src="${raw.thumbUrl || 'app-icon.png'}" alt="" onerror="this.style.display='none'">
+      <div class="ht-continue-info">
+        <div class="ht-continue-label">متابعة المشاهدة</div>
+        <div class="ht-continue-title">${raw.title}</div>
+      </div>
+      <button type="button" class="ht-continue-btn">تشغيل</button>
+    `;
+    bar.onclick = () => {
+      const target = document.querySelector(`[data-play-video="${raw.id}"]`);
+      if (target) target.click();
+    };
+  }
+
+  // --- B. Audio-Only / Background Mode ---
+  function isAudioMode() {
+    try { return localStorage.getItem(AUDIO_MODE_KEY) === "1"; } catch (_) { return false; }
+  }
+  function toggleAudioMode() {
+    const next = !isAudioMode();
+    try { localStorage.setItem(AUDIO_MODE_KEY, next ? "1" : "0"); } catch (_) {}
+    document.body.classList.toggle("ht-audio-only-active", next);
+    if (typeof window.showToast === "function") {
+      window.showToast(next ? "تم تفعيل وضع الصوت فقط" : "تم العودة لوضع الفيديو");
+    }
+    document.querySelectorAll(".ht-audio-toggle-btn").forEach((b) => {
+      b.textContent = next ? "🎧 وضع الصوت مُفعّل (اضغط للفيديو)" : "🎧 وضع الصوت فقط";
+    });
+  }
+  function injectAudioButton() {
+    const modal = document.getElementById("videoModal") || document.querySelector(".video-modal");
+    if (!modal || modal.querySelector(".ht-audio-toggle-btn")) return;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "ht-audio-toggle-btn";
+    btn.textContent = isAudioMode() ? "🎧 وضع الصوت مُفعّل (اضغط للفيديو)" : "🎧 وضع الصوت فقط";
+    btn.onclick = toggleAudioMode;
+    const target = modal.querySelector(".modal-body") || modal;
+    target.appendChild(btn);
+    document.body.classList.toggle("ht-audio-only-active", isAudioMode());
+  }
+
+  // --- C. Course Progress Bars ---
+  function applyCourseProgressBars() {
+    if (!window.state || !Array.isArray(window.state.videos)) return;
+    const watched = (window.state.watched && typeof window.state.watched === "object") ? window.state.watched : {};
+    const stats = {};
+    window.state.videos.forEach((v) => {
+      const cid = v.courseId || "";
+      if (!cid) return;
+      if (!stats[cid]) stats[cid] = { total: 0, done: 0 };
+      stats[cid].total += 1;
+      if (watched[v.id]) stats[cid].done += 1;
+    });
+
+    document.querySelectorAll(".course-card[data-open-course], .course-card[data-course-id]").forEach((card) => {
+      const cid = card.getAttribute("data-open-course") || card.getAttribute("data-course-id");
+      const st = stats[cid];
+      if (!st || !st.total || card.querySelector(".ht-course-progress-wrap")) return;
+      const pct = Math.round((st.done / st.total) * 100);
+      const wrap = document.createElement("div");
+      wrap.className = "ht-course-progress-wrap";
+      wrap.innerHTML = `
+        <div class="ht-course-progress-track">
+          <div class="ht-course-progress-fill" style="width:${pct}%"></div>
+        </div>
+        <div class="ht-course-progress-text">
+          <span>أتممت ${st.done} من ${st.total}</span>
+          <span>${pct}%</span>
+        </div>
+      `;
+      const body = card.querySelector(".course-body") || card;
+      body.appendChild(wrap);
+    });
+  }
+
+  // --- D. Instant Smart Search ---
+  function injectSmartSearch() {
+    if (document.getElementById("htSmartSearchBox")) return;
+    const anchor = document.querySelector(".hero-stats, .stats-grid");
+    if (!anchor || !anchor.parentNode) return;
+    const box = document.createElement("div");
+    box.id = "htSmartSearchBox";
+    box.className = "ht-smart-search-box";
+    box.innerHTML = `
+      <input type="search" id="htSmartSearchInput" class="ht-smart-search-input" placeholder="🔍 ابحث في الفيديوهات، السلاسل، أو الكتب..." />
+      <div id="htSmartSearchResults" class="ht-smart-search-results"></div>
+    `;
+    anchor.parentNode.insertBefore(box, anchor);
+
+    const input = box.querySelector("#htSmartSearchInput");
+    const results = box.querySelector("#htSmartSearchResults");
+    input.addEventListener("input", () => {
+      const q = input.value.trim().toLowerCase();
+      if (q.length < 2) {
+        results.innerHTML = "";
+        return;
+      }
+      const matches = [];
+      ((window.state && window.state.videos) || []).forEach((v) => {
+        if ((v.title || "").toLowerCase().includes(q) || (v.series || "").toLowerCase().includes(q)) {
+          matches.push({ type: "فيديو", title: v.title, id: v.id, kind: "video" });
+        }
+      });
+      ((window.state && window.state.courses) || []).forEach((c) => {
+        if ((c.title || "").toLowerCase().includes(q)) {
+          matches.push({ type: "سلسلة", title: c.title, id: c.id, kind: "course" });
+        }
+      });
+      ((window.state && window.state.books) || []).forEach((b) => {
+        if ((b.title || "").toLowerCase().includes(q)) {
+          matches.push({ type: "كتاب", title: b.title, url: b.url || b.downloadUrl || "", kind: "book" });
+        }
+      });
+      results.innerHTML = matches.slice(0, 15).map((m) => `
+        <div class="ht-search-item" data-kind="${m.kind}" data-id="${m.id || ''}" data-url="${m.url || ''}">
+          <span>${m.title}</span>
+          <span class="ht-search-item-type">${m.type}</span>
+        </div>
+      `).join("") || `<div class="ht-search-item">لا توجد نتائج مطابقة</div>`;
+
+      results.querySelectorAll(".ht-search-item[data-kind]").forEach((el) => {
+        el.onclick = () => {
+          const kind = el.getAttribute("data-kind");
+          const id = el.getAttribute("data-id");
+          const url = el.getAttribute("data-url");
+          if (kind === "video") {
+            const target = document.querySelector(`[data-play-video="${id}"]`);
+            if (target) target.click();
+          } else if (kind === "course") {
+            const target = document.querySelector(`[data-open-course="${id}"], [data-course-id="${id}"]`);
+            if (target) target.click();
+          } else if (kind === "book" && url) {
+            window.htOpenPdfViewer(el.querySelector("span").textContent, url);
+          }
+          results.innerHTML = "";
+          input.value = "";
+        };
+      });
+    });
+  }
+
+  // --- E. Integrated PDF Viewer ---
+  function ensurePdfModal() {
+    if (document.getElementById("htPdfViewerModal")) return;
+    const modal = document.createElement("div");
+    modal.id = "htPdfViewerModal";
+    modal.innerHTML = `
+      <div class="ht-pdf-header">
+        <div class="ht-pdf-title" id="htPdfTitle">عارض الكتاب</div>
+        <button type="button" class="ht-pdf-close" id="htPdfCloseBtn">إغلاق</button>
+      </div>
+      <iframe id="htPdfFrame" src="about:blank"></iframe>
+    `;
+    document.body.appendChild(modal);
+    document.getElementById("htPdfCloseBtn").onclick = () => {
+      modal.classList.remove("open");
+      document.getElementById("htPdfFrame").src = "about:blank";
+    };
+  }
+
+  window.htOpenPdfViewer = function(title, url) {
+    ensurePdfModal();
+    const modal = document.getElementById("htPdfViewerModal");
+    const frame = document.getElementById("htPdfFrame");
+    const t = document.getElementById("htPdfTitle");
+    if (t) t.textContent = title || "عارض الكتاب";
+    const viewerUrl = `https://docs.google.com/gview?embedded=true&url=${encodeURIComponent(url)}`;
+    frame.src = viewerUrl;
+    modal.classList.add("open");
+  };
+
+  // Hook clicks on video cards and PDF links
+  document.addEventListener("click", (e) => {
+    const playEl = e.target.closest("[data-play-video]");
+    if (playEl && window.state && Array.isArray(window.state.videos)) {
+      const id = playEl.getAttribute("data-play-video");
+      const v = window.state.videos.find((x) => String(x.id) === String(id));
+      if (v) saveContinueWatching(v);
+      setTimeout(injectAudioButton, 300);
+    }
+    const link = e.target.closest("a[href$='.pdf'], a[data-pdf-url]");
+    if (link) {
+      e.preventDefault();
+      const url = link.getAttribute("data-pdf-url") || link.getAttribute("href");
+      window.htOpenPdfViewer(link.textContent.trim() || "كتاب PDF", url);
+    }
+  });
+
+  document.addEventListener("DOMContentLoaded", () => {
+    injectSmartSearch();
+    renderContinueBar();
+    ensurePdfModal();
+    setTimeout(applyCourseProgressBars, 1000);
+    const obs = new MutationObserver(() => {
+      clearTimeout(window.__htV16Timer);
+      window.__htV16Timer = setTimeout(applyCourseProgressBars, 250);
+    });
+    obs.observe(document.body, { childList: true, subtree: true });
   });
 })();
