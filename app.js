@@ -815,11 +815,11 @@
       '<form id="new-ticket-form">' +
         '<div class="form-group"><label>موضوع الرسالة</label><input id="tk-subject" class="input" required placeholder="مثال: استفسار عن محاضرة / طلب إضافة دورة / بلاغ عن رابط" /></div>' +
         '<div class="form-group"><label>نص الرسالة</label><textarea id="tk-body" class="textarea" placeholder="اكتب رسالتك بوضوح أو أرفق صورة / PDF..."></textarea></div>' +
-        '<div class="supervision-attachments-bar" style="margin-bottom:10px;">' +
-          '<label class="btn-upload-pdf" for="modalPdfInput">📄 إرفاق PDF</label>' +
-          '<input type="file" id="modalPdfInput" accept="application/pdf,.pdf" style="display:none;" />' +
-          '<label class="btn-upload-img" for="modalImgInput">🖼️ إرفاق صورة</label>' +
-          '<input type="file" id="modalImgInput" accept="image/*" style="display:none;" />' +
+        '<div class="supervision-attachments-bar" style="margin-bottom:10px;display:flex;gap:8px;flex-wrap:wrap;">' +
+          '<button type="button" id="btnPickModalPdf" class="btn-upload-pdf" style="cursor:pointer;">📄 إرفاق PDF</button>' +
+          '<input type="file" id="modalPdfInput" accept="application/pdf,.pdf" style="position:fixed;left:-9999px;opacity:0;width:1px;height:1px;" />' +
+          '<button type="button" id="btnPickModalImg" class="btn-upload-img" style="cursor:pointer;">🖼️ إرفاق صورة</button>' +
+          '<input type="file" id="modalImgInput" accept="image/*" style="position:fixed;left:-9999px;opacity:0;width:1px;height:1px;" />' +
         '</div>' +
         '<div id="modal-att-preview" style="font-size:0.82rem;color:var(--gold);margin-bottom:10px;"></div>' +
         '<button type="submit" class="btn btn-primary btn-block">إرسال للإشراف</button>' +
@@ -828,6 +828,24 @@
         var prevEl = m.querySelector("#modal-att-preview");
         var mPdf = m.querySelector("#modalPdfInput");
         var mImg = m.querySelector("#modalImgInput");
+        var btnPdf = m.querySelector("#btnPickModalPdf");
+        var btnImg = m.querySelector("#btnPickModalImg");
+        if (btnPdf && mPdf) {
+          btnPdf.addEventListener("click", function (ev) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            try { mPdf.value = ""; } catch (e) {}
+            mPdf.click();
+          });
+        }
+        if (btnImg && mImg) {
+          btnImg.addEventListener("click", function (ev) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            try { mImg.value = ""; } catch (e) {}
+            mImg.click();
+          });
+        }
         function renderPreview() {
           if (!prevEl) return;
           if (!modalAttachments.length) { prevEl.innerHTML = ""; return; }
@@ -911,6 +929,15 @@
             ? '<div style="margin-top:10px;display:flex;gap:6px;">' +
               '<button id="btn-toggle-ticket-status" type="button" class="btn btn-secondary btn-sm">' + (ticket.status === "closed" ? "إعادة فتح المحادثة" : "إغلاق المحادثة") + '</button>' +
               '</div>'
+            : '') +
+          (Array.isArray(ticket.attachments) && ticket.attachments.length
+            ? '<div style="margin-top:8px;">' + ticket.attachments.map(function (a) {
+                if (!a || !a.url) return "";
+                if (a.kind === "image") {
+                  return '<div class="att-box" style="margin-top:6px;"><img src="' + escapeHtml(a.url) + '" alt="' + escapeHtml(a.name || "image") + '" style="max-width:220px;border-radius:10px;display:block;margin-bottom:4px;" /><button type="button" class="btn btn-ghost btn-sm" onclick="window.downloadSupervisionAttachment(\'' + escapeHtml(a.url) + '\', \'' + escapeHtml(a.name || "image.jpg") + '\')">تحميل الصورة</button></div>';
+                }
+                return '<div class="supervision-attachment-card"><span>📄 ' + escapeHtml(a.name || "file.pdf") + '</span><button type="button" class="supervision-download-btn" onclick="window.downloadSupervisionAttachment(\'' + escapeHtml(a.url) + '\', \'' + escapeHtml(a.name || "file.pdf") + '\')">فتح / تحميل PDF</button></div>';
+              }).join("") + '</div>'
             : '') +
           '<div id="chat-scroll-box" class="chat-box">' +
             state.activeTicketMessages.map(function (msg) {
@@ -1597,25 +1624,67 @@
     document.body.removeChild(link);
   };
 
+  async function compressImageIfNeeded(file) {
+    try {
+      if (!file || !file.type || !file.type.startsWith('image/')) return file;
+      if (file.size <= 1100 * 1024) return file;
+      var dataUrl = await new Promise(function (resolve, reject) {
+        var r = new FileReader();
+        r.onload = function () { resolve(r.result); };
+        r.onerror = reject;
+        r.readAsDataURL(file);
+      });
+      var img = await new Promise(function (resolve, reject) {
+        var im = new Image();
+        im.onload = function () { resolve(im); };
+        im.onerror = reject;
+        im.src = dataUrl;
+      });
+      var maxDim = 1280;
+      var w = img.width || 1280;
+      var h = img.height || 1280;
+      if (w > maxDim || h > maxDim) {
+        if (w >= h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+        else { w = Math.round((w * maxDim) / h); h = maxDim; }
+      }
+      var canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      var ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, w, h);
+      var blob = await new Promise(function (resolve) {
+        canvas.toBlob(resolve, 'image/jpeg', 0.78);
+      });
+      if (!blob || blob.size >= file.size) return file;
+      return new File([blob], (file.name || 'image').replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' });
+    } catch (e) {
+      return file;
+    }
+  }
+
   window.handleSupervisionFileUpload = async function (file, kind) {
     if (!file) return null;
-    if (kind === 'pdf' && file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
+    var lower = (file.name || '').toLowerCase();
+    if (kind === 'pdf' && file.type !== 'application/pdf' && !lower.endsWith('.pdf')) {
       alert('يرجى اختيار ملف PDF صالح.');
       return null;
     }
-    if (kind === 'image' && !file.type.startsWith('image/')) {
+    var isImgMime = (file.type && file.type.startsWith('image/')) || /\.(jpg|jpeg|png|webp|gif|heic|heif)$/.test(lower);
+    if (kind === 'image' && !isImgMime) {
       alert('يرجى اختيار صورة صالحة.');
       return null;
     }
+    var processed = kind === 'image' ? await compressImageIfNeeded(file) : file;
     if (window.FirebaseService && typeof window.FirebaseService.uploadSupervisionAttachment === 'function') {
-      return await window.FirebaseService.uploadSupervisionAttachment(file, kind);
+      return await window.FirebaseService.uploadSupervisionAttachment(processed, kind);
     }
-    return {
-      name: file.name,
-      kind,
-      size: file.size,
-      url: URL.createObjectURL(file)
-    };
+    var url = await new Promise(function (resolve, reject) {
+      var r = new FileReader();
+      r.onload = function () { resolve(r.result); };
+      r.onerror = reject;
+      r.readAsDataURL(processed);
+    });
+    return { name: processed.name, kind: kind, size: processed.size, url: url };
   };
 
   document.addEventListener('DOMContentLoaded', function () {
