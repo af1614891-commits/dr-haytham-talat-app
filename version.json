@@ -1,7 +1,7 @@
 {
-  "versionCode": 15,
-  "versionName": "1.1.6",
+  "versionCode": 16,
+  "versionName": "1.1.7",
   "apkUrl": "",
-  "releaseNotes": "تحديث 1.1.6 (build 15): إصلاح عرض الصور المرسلة للأدمن، إضافة إرفاق الصور وPDF داخل المحادثة، وضمان تكرار الإرسال بدون إعادة فتح التطبيق.",
+  "releaseNotes": "تحديث 1.1.7 (build 16): إصلاح جذري لأزرار إرفاق الصور وPDF في WebView، دعم مرفقات الرسائل في firebase-service.js، وتحسين تكرار الإرسال.",
   "forceUpdate": false
 }

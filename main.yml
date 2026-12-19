@@ -115,11 +115,11 @@ jobs:
           import json, os
           with open('version.json', 'r', encoding='utf-8') as f:
               data = json.load(f)
-          json_vc = int(data.get("versionCode", 15))
+          json_vc = int(data.get("versionCode", 16))
           run_num = int(os.environ.get('GITHUB_RUN_NUMBER', '1'))
           final_vc = max(json_vc, run_num)
           override = (os.environ.get('VER_OVERRIDE') or '').strip()
-          final_vn = override if override else str(data.get("versionName", "1.1.6"))
+          final_vn = override if override else str(data.get("versionName", "1.1.7"))
           repo = os.environ.get('GITHUB_REPOSITORY', '')
           apk_url = f"https://github.com/{repo}/releases/download/latest/dr-ahmed-yahya-latest.apk" if repo else data.get('apkUrl', '')
           out = {

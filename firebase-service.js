@@ -533,7 +533,10 @@
         return Promise.resolve(tid);
       },
 
-      sendTicketMessage: function (ticketId, user, text, isAdminReply) {
+      sendTicketMessageWithAttachments: function (ticketId, user, text, isAdminReply, attachments) {
+          return this.sendTicketMessage(ticketId, user, text, isAdminReply, attachments);
+        },
+        sendTicketMessage: function (ticketId, user, text, isAdminReply, attachments) {
         var now = nowIso();
         var ticket = state.tickets.find(function (t) { return t.id === ticketId; });
         if (!ticket) return Promise.reject(new Error("المحادثة غير موجودة."));
@@ -879,7 +882,10 @@
         return batch.commit().then(function () { return ref.id; });
       },
 
-      sendTicketMessage: function (ticketId, user, text, isAdminReply) {
+      sendTicketMessageWithAttachments: function (ticketId, user, text, isAdminReply, attachments) {
+          return this.sendTicketMessage(ticketId, user, text, isAdminReply, attachments);
+        },
+        sendTicketMessage: function (ticketId, user, text, isAdminReply, attachments) {
         var now = nowIso();
         var cleanText = String(text || "").trim();
         var ticketRef = db.collection("tickets").doc(ticketId);

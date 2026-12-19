@@ -818,9 +818,9 @@
         '<div class="form-group"><label>نص الرسالة</label><textarea id="tk-body" class="textarea" placeholder="اكتب رسالتك بوضوح أو أرفق صورة / PDF..."></textarea></div>' +
         '<div class="supervision-attachments-bar" style="margin-bottom:10px;display:flex;gap:8px;flex-wrap:wrap;">' +
           '<button type="button" id="btnPickModalPdf" class="btn-upload-pdf" style="cursor:pointer;">📄 إرفاق PDF</button>' +
-          '<input type="file" id="modalPdfInput" accept="application/pdf,.pdf" style="position:fixed;left:-9999px;opacity:0;width:1px;height:1px;" />' +
+          '<input type="file" id="modalPdfInput" accept="application/pdf,.pdf" style="position:absolute;inset:0;width:100%;height:100%;opacity:0.01;cursor:pointer;" />' +
           '<button type="button" id="btnPickModalImg" class="btn-upload-img" style="cursor:pointer;">🖼️ إرفاق صورة</button>' +
-          '<input type="file" id="modalImgInput" accept="image/*" style="position:fixed;left:-9999px;opacity:0;width:1px;height:1px;" />' +
+          '<input type="file" id="modalImgInput" accept="image/*" style="position:absolute;inset:0;width:100%;height:100%;opacity:0.01;cursor:pointer;" />' +
         '</div>' +
         '<div id="modal-att-preview" style="font-size:0.82rem;color:var(--gold);margin-bottom:10px;"></div>' +
         '<button type="submit" class="btn btn-primary btn-block">إرسال للإشراف</button>' +
@@ -964,9 +964,9 @@
           '<div id="chat-att-preview" style="font-size:0.8rem;color:var(--gold);margin:6px 0;"></div>' +
           '<form id="chat-reply-form" class="chat-composer" style="flex-wrap:wrap;">' +
             '<button type="button" id="btnChatPickImg" class="btn btn-secondary btn-sm" style="height:44px;">🖼️ صورة</button>' +
-            '<input type="file" id="chatImgInput" accept="image/*" style="position:fixed;left:-9999px;opacity:0;width:1px;height:1px;" />' +
+            '<input type="file" id="chatImgInput" accept="image/*" style="position:absolute;inset:0;width:100%;height:100%;opacity:0.01;cursor:pointer;" />' +
             '<button type="button" id="btnChatPickPdf" class="btn btn-secondary btn-sm" style="height:44px;">📄 PDF</button>' +
-            '<input type="file" id="chatPdfInput" accept="application/pdf,.pdf" style="position:fixed;left:-9999px;opacity:0;width:1px;height:1px;" />' +
+            '<input type="file" id="chatPdfInput" accept="application/pdf,.pdf" style="position:absolute;inset:0;width:100%;height:100%;opacity:0.01;cursor:pointer;" />' +
             '<textarea id="chat-reply-input" class="textarea" style="flex:1;min-width:160px;" placeholder="' + (adminReplying ? "اكتب رد الإشراف هنا..." : "اكتب ردك هنا...") + '"></textarea>' +
             '<button type="submit" class="btn btn-primary" style="height:44px;">إرسال</button>' +
           '</form>' +
