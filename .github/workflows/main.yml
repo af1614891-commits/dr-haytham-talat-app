@@ -1,0 +1,246 @@
+name: Build & Release Android APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Ensure Android SDK 35
+        run: |
+          SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          if [ -n "$SDK_DIR" ] && [ ! -d "$SDK_DIR/platforms/android-35" ]; then
+            yes | "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+            "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+          fi
+
+      - name: Prepare Python Pillow for Icons
+        run: python3 -m pip install --quiet pillow
+
+      - name: Read Version & Assemble Android Project from Flat Files
+        id: meta
+        env:
+          GH_REPO: ${{ github.repository }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, shutil, textwrap
+          from pathlib import Path
+          from PIL import Image
+
+          root = Path(".")
+          vfile = root / "version.json"
+          if vfile.exists():
+              ver = json.loads(vfile.read_text(encoding="utf-8"))
+          else:
+              ver = {
+                  "appName": "مكتبة د. هيثم طلعت",
+                  "applicationId": "com.drhaithamtalaat.academy",
+                  "versionName": "1.0.0",
+                  "versionCode": 1,
+                  "changelog": "",
+                  "forceUpdate": False,
+              }
+
+          app_name = str(ver.get("appName", "مكتبة د. هيثم طلعت"))
+          app_id = str(ver.get("applicationId", "com.drhaithamtalaat.academy"))
+          version_name = str(ver.get("versionName", "1.0.0"))
+          version_code = int(ver.get("versionCode", 1))
+          changelog = str(ver.get("changelog", "تحديث جديد للتطبيق."))
+          force_update = bool(ver.get("forceUpdate", False))
+          repo = os.environ.get("GH_REPO", "")
+
+          # Export GitHub Actions outputs
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as gh_out:
+              gh_out.write(f"version_name={version_name}\n")
+              gh_out.write(f"version_code={version_code}\n")
+              gh_out.write(f"app_id={app_id}\n")
+
+          proj = root / "_android_build"
+          if proj.exists():
+              shutil.rmtree(proj)
+          pkg_path = proj / "app/src/main/java" / Path(*app_id.split("."))
+          res_path = proj / "app/src/main/res"
+          assets_path = proj / "app/src/main/assets"
+          for p in [pkg_path, res_path / "values", res_path / "xml", assets_path]:
+              p.mkdir(parents=True, exist_ok=True)
+
+          # Gradle files
+          (proj / "settings.gradle.kts").write_text(textwrap.dedent('''\ pluginManagement { repositories { google() mavenCentral() gradlePluginPortal() } } dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS) repositories { google() mavenCentral() } } rootProject.name = "DrHaithamTalaatApp" include(":app") '''), encoding="utf-8")
+
+          (proj / "build.gradle.kts").write_text(textwrap.dedent('''\ plugins { id("com.android.application") version "8.7.2" apply false id("org.jetbrains.kotlin.android") version "2.0.21" apply false } '''), encoding="utf-8")
+
+          (proj / "gradle.properties").write_text(textwrap.dedent('''\ org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8 android.useAndroidX=true android.nonTransitiveRClass=true kotlin.code.style=official '''), encoding="utf-8")
+
+          (proj / "app/build.gradle.kts").write_text(textwrap.dedent(f'''\ import java.io.File plugins {{ id("com.android.application") id("org.jetbrains.kotlin.android") }} android {{ namespace = "{app_id}" compileSdk = 35 defaultConfig {{ applicationId = "{app_id}" minSdk = 24 targetSdk = 35 versionCode = {version_code} versionName = "{version_name}" }} signingConfigs {{ create("persistent") {{ val ksPath = System.getenv("KEYSTORE_PATH") val ksPass = System.getenv("KEYSTORE_PASSWORD") val kAlias = System.getenv("KEY_ALIAS") val kPass = System.getenv("KEY_PASSWORD") if (!ksPath.isNullOrBlank() && File(ksPath).exists() && !ksPass.isNullOrBlank() && !kAlias.isNullOrBlank() && !kPass.isNullOrBlank()) {{ storeFile = File(ksPath) storePassword = ksPass keyAlias = kAlias keyPassword = kPass }} }} }} buildTypes {{ getByName("release") {{ isMinifyEnabled = false val ksPath = System.getenv("KEYSTORE_PATH") if (!ksPath.isNullOrBlank() && File(ksPath).exists()) {{ signingConfig = signingConfigs.getByName("persistent") }} else {{ signingConfig = signingConfigs.getByName("debug") }} }} }} compileOptions {{ sourceCompatibility = JavaVersion.VERSION_17 targetCompatibility = JavaVersion.VERSION_17 }} kotlinOptions {{ jvmTarget = "17" }} }} dependencies {{ implementation("androidx.core:core-ktx:1.15.0") implementation("androidx.appcompat:appcompat:1.7.0") implementation("androidx.webkit:webkit:1.12.1") }} '''), encoding="utf-8")
+
+          # AndroidManifest.xml & MainActivity.kt (supports custom applicationId)
+          shutil.copyfile(root / "AndroidManifest.xml", proj / "app/src/main/AndroidManifest.xml")
+          kt_text = (root / "MainActivity.kt").read_text(encoding="utf-8")
+          kt_text = re.sub(r"^package\s+[\w.]+", f"package {app_id}", kt_text, count=1, flags=re.M)
+          (pkg_path / "MainActivity.kt").write_text(kt_text, encoding="utf-8")
+
+          # Resources
+          def xml_esc(s):
+              return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+          (res_path / "values/strings.xml").write_text(
+              '<?xml version="1.0" encoding="utf-8"?>\n'
+              '<resources>\n'
+              f' <string name="app_name">{xml_esc(app_name)}</string>\n'
+              '</resources>\n',
+              encoding="utf-8",
+          )
+          (res_path / "values/styles.xml").write_text(textwrap.dedent('''\ <?xml version="1.0" encoding="utf-8"?> <resources> <style name="AppTheme" parent="Theme.AppCompat.DayNight.NoActionBar"> <item name="android:windowBackground">#0B1120</item> <item name="android:colorBackground">#0B1120</item> <item name="android:statusBarColor">#0B1120</item> <item name="android:navigationBarColor">#0B1120</item> </style> </resources> '''), encoding="utf-8")
+          (res_path / "xml/file_paths.xml").write_text(textwrap.dedent('''\ <?xml version="1.0" encoding="utf-8"?> <paths> <cache-path name="updates" path="updates/" /> </paths> '''), encoding="utf-8")
+
+          # Borderless launcher icons from app-icon.png
+          icon_src = root / "app-icon.png"
+          densities = {
+              "mipmap-mdpi": 48,
+              "mipmap-hdpi": 72,
+              "mipmap-xhdpi": 96,
+              "mipmap-xxhdpi": 144,
+              "mipmap-xxxhdpi": 192,
+          }
+          if icon_src.exists():
+              im = Image.open(icon_src).convert("RGBA")
+              w, h = im.size
+              side = min(w, h)
+              left = (w - side) // 2
+              top = (h - side) // 2
+              cropped = im.crop((left, top, left + side, top + side))
+              for folder, sz in densities.items():
+                  d = res_path / folder
+                  d.mkdir(parents=True, exist_ok=True)
+                  resized = cropped.resize((sz, sz), Image.LANCZOS)
+                  resized.save(d / "ic_launcher.png", "PNG")
+                  resized.save(d / "ic_launcher_round.png", "PNG")
+
+          # Copy Web Assets
+          for fname in ["index.html", "styles.css", "app.js", "version.json"]:
+              src = root / fname
+              if src.exists():
+                  shutil.copyfile(src, assets_path / fname)
+
+          # Copy firebase-config.js safely (supports export const / const / window.firebaseConfig / window.FIREBASE_CONFIG)
+          fb_src = root / "firebase-config.js"
+          if fb_src.exists():
+              fb_txt = fb_src.read_text(encoding="utf-8")
+              if re.search(r"\bexport\s+const\s+firebaseConfig\b", fb_txt):
+                  fb_txt = re.sub(r"\bexport\s+(?=const\s+firebaseConfig\b)", "", fb_txt)
+              if "window.FIREBASE_CONFIG" not in fb_txt:
+                  fb_txt += "\n;(function(){if(window.APP_CONFIG&&window.APP_CONFIG.firebase&&!window.FIREBASE_CONFIG){window.FIREBASE_CONFIG=window.APP_CONFIG.firebase;}else if(typeof firebaseConfig!=='undefined'&&!window.FIREBASE_CONFIG){window.FIREBASE_CONFIG=firebaseConfig;}else if(window.firebaseConfig&&!window.FIREBASE_CONFIG){window.FIREBASE_CONFIG=window.firebaseConfig;}})();\n"
+              (assets_path / "firebase-config.js").write_text(fb_txt, encoding="utf-8")
+          else:
+              (assets_path / "firebase-config.js").write_text("window.FIREBASE_CONFIG = null;\n", encoding="utf-8")
+
+          # Generate app-meta.json dynamically pointing to THIS exact GitHub repo
+          apk_url = f"https://github.com/{repo}/releases/latest/download/dr-haytham-talaat-latest.apk" if repo else ""
+          release_json_url = f"https://github.com/{repo}/releases/latest/download/release-version.json" if repo else ""
+          release_page_url = f"https://github.com/{repo}/releases/latest" if repo else ""
+
+          app_meta = {
+              "repo": repo,
+              "versionName": version_name,
+              "versionCode": version_code,
+              "releaseJsonUrl": release_json_url,
+              "apkUrl": apk_url,
+              "releaseUrl": release_page_url,
+          }
+          (assets_path / "app-meta.json").write_text(json.dumps(app_meta, ensure_ascii=False, indent=2), encoding="utf-8")
+
+          # Prepare release-dist/release-version.json
+          dist = root / "release-dist"
+          if dist.exists():
+              shutil.rmtree(dist)
+          dist.mkdir(parents=True, exist_ok=True)
+          release_json = {
+              "appName": app_name,
+              "versionName": version_name,
+              "versionCode": version_code,
+              "forceUpdate": force_update,
+              "changelog": changelog,
+              "apkUrl": apk_url,
+              "releaseUrl": release_page_url,
+          }
+          (dist / "release-version.json").write_text(json.dumps(release_json, ensure_ascii=False, indent=2), encoding="utf-8")
+          print("Project assembled successfully for", repo, version_name, f"(build {version_code})")
+          PY
+
+      - name: Decode Permanent Keystore (if configured in Secrets)
+        id: sign
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            echo "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "${{ runner.temp }}/release.jks"
+            echo "KEYSTORE_PATH=${{ runner.temp }}/release.jks" >> $GITHUB_ENV
+            echo "signed=true" >> $GITHUB_OUTPUT
+            echo "Using permanent release keystore."
+          else
+            echo "signed=false" >> $GITHUB_OUTPUT
+            echo "::warning::Permanent keystore secrets not configured yet. Building with debug key (add KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD in GitHub Secrets so future APK updates install seamlessly over old versions!)."
+          fi
+
+      - name: Build Android APK
+        working-directory: _android_build
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: gradle assembleRelease --no-daemon
+
+      - name: Prepare Release APK Artifact
+        run: |
+          APK_FILE=$(find _android_build/app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          if [ -z "$APK_FILE" ]; then
+            echo "APK file not found!"
+            exit 1
+          fi
+          cp "$APK_FILE" release-dist/dr-haytham-talaat-latest.apk
+          ls -lh release-dist/
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dr-haytham-talaat-apk-v${{ steps.meta.outputs.version_name }}-b${{ steps.meta.outputs.version_code }}
+          path: release-dist/*
+
+      - name: Publish GitHub Release (for In-App Auto-Update)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.meta.outputs.version_name }}-b${{ steps.meta.outputs.version_code }}
+          name: "الإصدار ${{ steps.meta.outputs.version_name }} (Build ${{ steps.meta.outputs.version_code }})"
+          make_latest: "true"
+          generate_release_notes: false
+          files: |
+            release-dist/dr-haytham-talaat-latest.apk
+            release-dist/release-version.json
