@@ -48,7 +48,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           python3 - <<'PY'
-          import json, os, re, shutil, textwrap
+          import json, os, re, shutil
           from pathlib import Path
           from PIL import Image
 
@@ -74,7 +74,6 @@ jobs:
           force_update = bool(ver.get("forceUpdate", False))
           repo = os.environ.get("GH_REPO", "")
 
-          # Export GitHub Actions outputs
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as gh_out:
               gh_out.write(f"version_name={version_name}\n")
               gh_out.write(f"version_code={version_code}\n")
@@ -89,34 +88,158 @@ jobs:
           for p in [pkg_path, res_path / "values", res_path / "xml", assets_path]:
               p.mkdir(parents=True, exist_ok=True)
 
-          # Gradle files
-          (proj / "settings.gradle.kts").write_text(textwrap.dedent('''\ pluginManagement { repositories { google() mavenCentral() gradlePluginPortal() } } dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS) repositories { google() mavenCentral() } } rootProject.name = "DrHaithamTalaatApp" include(":app") '''), encoding="utf-8")
+          # Gradle files (Groovy DSL written via explicit line joins)
+          settings_lines = [
+              "pluginManagement {",
+              "    repositories {",
+              "        google()",
+              "        mavenCentral()",
+              "        gradlePluginPortal()",
+              "    }",
+              "}",
+              "dependencyResolutionManagement {",
+              "    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)",
+              "    repositories {",
+              "        google()",
+              "        mavenCentral()",
+              "    }",
+              "}",
+              "rootProject.name = 'DrHaithamTalaatApp'",
+              "include ':app'",
+              "",
+          ]
+          (proj / "settings.gradle").write_text("\n".join(settings_lines), encoding="utf-8")
 
-          (proj / "build.gradle.kts").write_text(textwrap.dedent('''\ plugins { id("com.android.application") version "8.7.2" apply false id("org.jetbrains.kotlin.android") version "2.0.21" apply false } '''), encoding="utf-8")
+          root_build_lines = [
+              "plugins {",
+              "    id 'com.android.application' version '8.7.2' apply false",
+              "    id 'org.jetbrains.kotlin.android' version '2.0.21' apply false",
+              "}",
+              "",
+          ]
+          (proj / "build.gradle").write_text("\n".join(root_build_lines), encoding="utf-8")
 
-          (proj / "gradle.properties").write_text(textwrap.dedent('''\ org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8 android.useAndroidX=true android.nonTransitiveRClass=true kotlin.code.style=official '''), encoding="utf-8")
+          gradle_props_lines = [
+              "org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8",
+              "android.useAndroidX=true",
+              "android.nonTransitiveRClass=true",
+              "kotlin.code.style=official",
+              "",
+          ]
+          (proj / "gradle.properties").write_text("\n".join(gradle_props_lines), encoding="utf-8")
 
-          (proj / "app/build.gradle.kts").write_text(textwrap.dedent(f'''\ import java.io.File plugins {{ id("com.android.application") id("org.jetbrains.kotlin.android") }} android {{ namespace = "{app_id}" compileSdk = 35 defaultConfig {{ applicationId = "{app_id}" minSdk = 24 targetSdk = 35 versionCode = {version_code} versionName = "{version_name}" }} signingConfigs {{ create("persistent") {{ val ksPath = System.getenv("KEYSTORE_PATH") val ksPass = System.getenv("KEYSTORE_PASSWORD") val kAlias = System.getenv("KEY_ALIAS") val kPass = System.getenv("KEY_PASSWORD") if (!ksPath.isNullOrBlank() && File(ksPath).exists() && !ksPass.isNullOrBlank() && !kAlias.isNullOrBlank() && !kPass.isNullOrBlank()) {{ storeFile = File(ksPath) storePassword = ksPass keyAlias = kAlias keyPassword = kPass }} }} }} buildTypes {{ getByName("release") {{ isMinifyEnabled = false val ksPath = System.getenv("KEYSTORE_PATH") if (!ksPath.isNullOrBlank() && File(ksPath).exists()) {{ signingConfig = signingConfigs.getByName("persistent") }} else {{ signingConfig = signingConfigs.getByName("debug") }} }} }} compileOptions {{ sourceCompatibility = JavaVersion.VERSION_17 targetCompatibility = JavaVersion.VERSION_17 }} kotlinOptions {{ jvmTarget = "17" }} }} dependencies {{ implementation("androidx.core:core-ktx:1.15.0") implementation("androidx.appcompat:appcompat:1.7.0") implementation("androidx.webkit:webkit:1.12.1") }} '''), encoding="utf-8")
+          app_build_lines = [
+              "plugins {",
+              "    id 'com.android.application'",
+              "    id 'org.jetbrains.kotlin.android'",
+              "}",
+              "",
+              "def ksPath = System.getenv('KEYSTORE_PATH')",
+              "def ksPass = System.getenv('KEYSTORE_PASSWORD')",
+              "def kAlias = System.getenv('KEY_ALIAS')",
+              "def kPass = System.getenv('KEY_PASSWORD')",
+              "def hasPersistentKeystore = (",
+              "    ksPath != null && !ksPath.trim().isEmpty() &&",
+              "    new File(ksPath).exists() &&",
+              "    ksPass != null && !ksPass.trim().isEmpty() &&",
+              "    kAlias != null && !kAlias.trim().isEmpty() &&",
+              "    kPass != null && !kPass.trim().isEmpty()",
+              ")",
+              "",
+              "android {",
+              f"    namespace '{app_id}'",
+              "    compileSdk 35",
+              "",
+              "    defaultConfig {",
+              f"        applicationId '{app_id}'",
+              "        minSdk 24",
+              "        targetSdk 35",
+              f"        versionCode {version_code}",
+              f"        versionName '{version_name}'",
+              "    }",
+              "",
+              "    signingConfigs {",
+              "        if (hasPersistentKeystore) {",
+              "            create('persistent') {",
+              "                storeFile file(ksPath)",
+              "                storePassword ksPass",
+              "                keyAlias kAlias",
+              "                keyPassword kPass",
+              "            }",
+              "        }",
+              "    }",
+              "",
+              "    buildTypes {",
+              "        release {",
+              "            minifyEnabled false",
+              "            if (hasPersistentKeystore) {",
+              "                signingConfig signingConfigs.getByName('persistent')",
+              "            } else {",
+              "                signingConfig signingConfigs.getByName('debug')",
+              "            }",
+              "        }",
+              "    }",
+              "",
+              "    compileOptions {",
+              "        sourceCompatibility JavaVersion.VERSION_17",
+              "        targetCompatibility JavaVersion.VERSION_17",
+              "    }",
+              "",
+              "    kotlinOptions {",
+              "        jvmTarget = '17'",
+              "    }",
+              "}",
+              "",
+              "dependencies {",
+              "    implementation 'androidx.core:core-ktx:1.15.0'",
+              "    implementation 'androidx.appcompat:appcompat:1.7.0'",
+              "    implementation 'androidx.webkit:webkit:1.12.1'",
+              "}",
+              "",
+          ]
+          (proj / "app/build.gradle").write_text("\n".join(app_build_lines), encoding="utf-8")
 
-          # AndroidManifest.xml & MainActivity.kt (supports custom applicationId)
+          # AndroidManifest.xml & MainActivity.kt
           shutil.copyfile(root / "AndroidManifest.xml", proj / "app/src/main/AndroidManifest.xml")
           kt_text = (root / "MainActivity.kt").read_text(encoding="utf-8")
           kt_text = re.sub(r"^package\s+[\w.]+", f"package {app_id}", kt_text, count=1, flags=re.M)
           (pkg_path / "MainActivity.kt").write_text(kt_text, encoding="utf-8")
 
-          # Resources
+          # Resources (no leading whitespace before <?xml)
           def xml_esc(s):
               return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
-          (res_path / "values/strings.xml").write_text(
-              '<?xml version="1.0" encoding="utf-8"?>\n'
-              '<resources>\n'
-              f' <string name="app_name">{xml_esc(app_name)}</string>\n'
-              '</resources>\n',
-              encoding="utf-8",
-          )
-          (res_path / "values/styles.xml").write_text(textwrap.dedent('''\ <?xml version="1.0" encoding="utf-8"?> <resources> <style name="AppTheme" parent="Theme.AppCompat.DayNight.NoActionBar"> <item name="android:windowBackground">#0B1120</item> <item name="android:colorBackground">#0B1120</item> <item name="android:statusBarColor">#0B1120</item> <item name="android:navigationBarColor">#0B1120</item> </style> </resources> '''), encoding="utf-8")
-          (res_path / "xml/file_paths.xml").write_text(textwrap.dedent('''\ <?xml version="1.0" encoding="utf-8"?> <paths> <cache-path name="updates" path="updates/" /> </paths> '''), encoding="utf-8")
+          strings_lines = [
+              '<?xml version="1.0" encoding="utf-8"?>',
+              '<resources>',
+              f'    <string name="app_name">{xml_esc(app_name)}</string>',
+              '</resources>',
+              '',
+          ]
+          (res_path / "values/strings.xml").write_text("\n".join(strings_lines), encoding="utf-8")
+
+          styles_lines = [
+              '<?xml version="1.0" encoding="utf-8"?>',
+              '<resources>',
+              '    <style name="AppTheme" parent="Theme.AppCompat.DayNight.NoActionBar">',
+              '        <item name="android:windowBackground">#0B1120</item>',
+              '        <item name="android:colorBackground">#0B1120</item>',
+              '        <item name="android:statusBarColor">#0B1120</item>',
+              '        <item name="android:navigationBarColor">#0B1120</item>',
+              '    </style>',
+              '</resources>',
+              '',
+          ]
+          (res_path / "values/styles.xml").write_text("\n".join(styles_lines), encoding="utf-8")
+
+          file_paths_lines = [
+              '<?xml version="1.0" encoding="utf-8"?>',
+              '<paths>',
+              '    <cache-path name="updates" path="updates/" />',
+              '</paths>',
+              '',
+          ]
+          (res_path / "xml/file_paths.xml").write_text("\n".join(file_paths_lines), encoding="utf-8")
 
           # Borderless launcher icons from app-icon.png
           icon_src = root / "app-icon.png"
@@ -147,7 +270,7 @@ jobs:
               if src.exists():
                   shutil.copyfile(src, assets_path / fname)
 
-          # Copy firebase-config.js safely (supports export const / const / window.firebaseConfig / window.FIREBASE_CONFIG)
+          # Copy firebase-config.js safely
           fb_src = root / "firebase-config.js"
           if fb_src.exists():
               fb_txt = fb_src.read_text(encoding="utf-8")
@@ -216,7 +339,12 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: gradle assembleRelease --no-daemon
+        run: |
+          echo "=== Verifying Gradle config files ==="
+          ls -la
+          cat settings.gradle
+          echo "=== Running Gradle build ==="
+          gradle assembleRelease --no-daemon --stacktrace
 
       - name: Prepare Release APK Artifact
         run: |
