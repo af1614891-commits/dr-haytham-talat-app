@@ -5,7 +5,7 @@
 (function () {
   "use strict";
 
-  var DEMO_STORAGE_KEY = "dr_ahmed_yahya_demo_v1";
+  var DEMO_STORAGE_KEY = "dr_haytham_talaat_demo_v1";
 
   function nowIso() {
     return new Date().toISOString();
@@ -124,7 +124,7 @@
         {
           id: "c_demo_1",
           title: "دورة تجريبية — المحاضرات التأسيسية",
-          description: "هذا محتوى تجريبي لمعاينة شكل السلاسل والدورات. يمكنك تعديله أو حذفه وإضافة السلاسل والدورات الحقيقية لـ د. أحمد يحيى إسماعيل رحمه الله من لوحة الأدمن.",
+          description: "هذا محتوى تجريبي لمعاينة شكل السلاسل والدورات. يمكنك تعديله أو حذفه وإضافة السلاسل والدورات الحقيقية لـ د. هيثم طلعت رحمه الله من لوحة الأدمن.",
           category: "عام",
           coverUrl: "",
           order: 1,
@@ -213,7 +213,7 @@
         latestVersionCode: 1,
         latestVersionName: "1.0.0",
         apkUrl: "",
-        releaseNotes: "الإصدار الأول من مكتبة د. أحمد يحيى إسماعيل رحمه الله.",
+        releaseNotes: "الإصدار الأول من مكتبة د. هيثم طلعت.",
         forceUpdate: false,
         githubVersionJsonUrl: (window.APP_CONFIG && window.APP_CONFIG.defaultUpdateJsonUrl) || "",
         updatedAt: now

@@ -31,12 +31,12 @@ jobs:
         run: |
           PASS="DrAhmedYahya_$(openssl rand -hex 6)"
           keytool -genkeypair -v \
-            -keystore dr-ahmed-yahya.keystore \
+            -keystore dr-haytham-talaat.keystore \
             -alias drahmedkey \
             -keyalg RSA -keysize 2048 -validity 10000 \
             -storepass "$PASS" -keypass "$PASS" \
-            -dname "CN=Dr Ahmed Yahya Academy, O=Sadaka Jariya, C=EG"
-          base64 -w 0 dr-ahmed-yahya.keystore > keystore_base64.txt
+            -dname "CN=Dr Haytham Talaat Academy, O=Sadaka Jariya, C=EG"
+          base64 -w 0 dr-haytham-talaat.keystore > keystore_base64.txt
           cat > KEYSTORE_CREDENTIALS_INFO.txt << EOF
           احفظ هذه القيم داخل GitHub -> Settings -> Secrets and variables -> Actions -> New repository secret:
 
@@ -54,7 +54,7 @@ jobs:
         with:
           name: permanent-keystore-backup
           path: |
-            dr-ahmed-yahya.keystore
+            dr-haytham-talaat.keystore
             keystore_base64.txt
             KEYSTORE_CREDENTIALS_INFO.txt
           retention-days: 3
@@ -119,9 +119,9 @@ jobs:
           run_num = int(os.environ.get('GITHUB_RUN_NUMBER', '1'))
           final_vc = max(json_vc, run_num)
           override = (os.environ.get('VER_OVERRIDE') or '').strip()
-          final_vn = override if override else str(data.get("versionName", "1.1.9"))
+          final_vn = override if override else str(data.get("versionName", "1.0.0"))
           repo = os.environ.get('GITHUB_REPOSITORY', '')
-          apk_url = f"https://github.com/{repo}/releases/download/latest/dr-ahmed-yahya-latest.apk" if repo else data.get('apkUrl', '')
+          apk_url = f"https://github.com/{repo}/releases/download/latest/dr-haytham-talaat-latest.apk" if repo else data.get('apkUrl', '')
           out = {
               "versionCode": final_vc,
               "versionName": final_vn,
@@ -180,19 +180,19 @@ jobs:
         run: |
           if [ "$USE_RELEASE" = "true" ]; then
             gradle assembleRelease -PappVersionCode="$APP_VERSION_CODE" -PappVersionName="$APP_VERSION_NAME" --no-daemon --stacktrace
-            cp -f app/build/outputs/apk/release/app-release.apk dr-ahmed-yahya-latest.apk
+            cp -f app/build/outputs/apk/release/app-release.apk dr-haytham-talaat-latest.apk
           else
             gradle assembleDebug -PappVersionCode="$APP_VERSION_CODE" -PappVersionName="$APP_VERSION_NAME" --no-daemon --stacktrace
-            cp -f app/build/outputs/apk/debug/app-debug.apk dr-ahmed-yahya-latest.apk
+            cp -f app/build/outputs/apk/debug/app-debug.apk dr-haytham-talaat-latest.apk
           fi
-          ls -lh dr-ahmed-yahya-latest.apk
+          ls -lh dr-haytham-talaat-latest.apk
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: dr-ahmed-yahya-apk
+          name: dr-haytham-talaat-apk
           path: |
-            dr-ahmed-yahya-latest.apk
+            dr-haytham-talaat-latest.apk
             release-version.json
 
       - name: Publish Latest GitHub Release (for auto-updater)
@@ -200,7 +200,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
-          name: "مكتبة د. أحمد يحيى إسماعيل - v${{ env.APP_VERSION_NAME }} (build ${{ env.APP_VERSION_CODE }})"
+          name: "مكتبة د. هيثم طلعت - v${{ env.APP_VERSION_NAME }} (build ${{ env.APP_VERSION_CODE }})"
           body: |
             تحديث تلقائي من GitHub Actions.
             - رقم البناء (versionCode): `${{ env.APP_VERSION_CODE }}`
@@ -208,5 +208,5 @@ jobs:
           prerelease: false
           make_latest: "true"
           files: |
-            dr-ahmed-yahya-latest.apk
+            dr-haytham-talaat-latest.apk
             release-version.json

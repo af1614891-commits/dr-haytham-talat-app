@@ -440,14 +440,14 @@
     if (state.selectedCourseId) {
       var c = state.courses.find(function (x) { return x.id === state.selectedCourseId; });
       $("topbar-title").textContent = c ? c.title : "الدورة";
-      $("topbar-sub").textContent = "مكتبة د. أحمد يحيى إسماعيل رحمه الله";
+      $("topbar-sub").textContent = "مكتبة د. هيثم طلعت";
       $("view-course").classList.remove("hidden");
       renderCourseDetailView();
       return;
     }
 
-    $("topbar-title").textContent = "مكتبة د. أحمد يحيى إسماعيل";
-    $("topbar-sub").textContent = ds.mode === "demo" ? "وضع المعاينة التجريبي" : "رحمه الله وغفر له";
+    $("topbar-title").textContent = "مكتبة د. هيثم طلعت";
+    $("topbar-sub").textContent = ds.mode === "demo" ? "وضع المعاينة التجريبي" : "سلاسل ومحاضرات علمية وفكرية";
 
     if (state.activeTab === "home") {
       $("view-home").classList.remove("hidden");
@@ -534,7 +534,7 @@
     root.innerHTML =
       '<div class="hero-card">' +
         '<h2 class="hero-title">أهلاً بك، ' + escapeHtml(state.user.name) + '</h2>' +
-        '<p class="hero-dua">اللهم اغفر للأستاذ الفاضل <strong>د. أحمد يحيى إسماعيل</strong> وارحمه، واجعل علمه ودوراته نوراً وصدقةً جارية في ميزان حسناته.</p>' +
+        '<p class="hero-dua">اللهم اغفر للأستاذ الفاضل <strong>د. هيثم طلعت</strong> وارحمه، واجعل علمه ودوراته نوراً وصدقةً جارية في ميزان حسناته.</p>' +
         '<div class="hero-stats">' +
           '<div class="stat-pill"><div class="stat-num">' + totalCourses + '</div><div class="stat-label">السلاسل والدورات</div></div>' +
           '<div class="stat-pill"><div class="stat-num">' + totalVideos + '</div><div class="stat-label">المحاضرات</div></div>' +
@@ -1169,7 +1169,7 @@
               '<div class="form-group"><label>latestVersionCode (رقم أكبر من الحالي)</label><input id="up-vc" class="input" type="number" dir="ltr" value="' + escapeHtml(cfg.latestVersionCode || state.appInfo.versionCode) + '" /></div>' +
               '<div class="form-group"><label>latestVersionName</label><input id="up-vn" class="input" dir="ltr" value="' + escapeHtml(cfg.latestVersionName || state.appInfo.versionName) + '" /></div>' +
             '</div>' +
-            '<div class="form-group"><label>رابط ملف APK المباشر</label><input id="up-apk" class="input" dir="ltr" value="' + escapeHtml(cfg.apkUrl || "") + '" placeholder="https://github.com/USER/REPO/releases/download/latest/dr-ahmed-yahya-latest.apk" /></div>' +
+            '<div class="form-group"><label>رابط ملف APK المباشر</label><input id="up-apk" class="input" dir="ltr" value="' + escapeHtml(cfg.apkUrl || "") + '" placeholder="https://github.com/USER/REPO/releases/download/latest/dr-haytham-talaat-latest.apk" /></div>' +
             '<div class="form-group"><label>رابط release-version.json (للفحص التلقائي من GitHub)</label><input id="up-json" class="input" dir="ltr" value="' + escapeHtml(cfg.githubVersionJsonUrl || (window.APP_CONFIG && window.APP_CONFIG.defaultUpdateJsonUrl) || "") + '" placeholder="https://github.com/USER/REPO/releases/latest/download/release-version.json" /></div>' +
             '<div class="form-group"><label>ملاحظات الإصدار (ما الجديد؟)</label><textarea id="up-notes" class="textarea">' + escapeHtml(cfg.releaseNotes || "") + '</textarea></div>' +
             '<label style="display:flex;align-items:center;gap:8px;font-size:0.86rem;margin-bottom:12px;cursor:pointer;"><input id="up-force" type="checkbox" ' + (cfg.forceUpdate ? "checked" : "") + ' /> تحديث إجباري</label>' +
@@ -1306,8 +1306,8 @@
       '</div>' +
       '<div class="hero-card" style="text-align:center;">' +
         '<div class="memorial-pill" style="margin-top:0;margin-bottom:8px;">إهداء ودعاء</div>' +
-        '<h3 style="margin:0 0 6px;font-size:1.05rem;">الأستاذ الفاضل د. أحمد يحيى إسماعيل رحمه الله</h3>' +
-        '<p class="hero-dua">اللهم اغفر له وارحمه وعافه واعف عنه، وأكرم نزله ووسع مدخله، واجعل ما تركه من علم نافع في ميزان حسناته يوم القيامة.</p>' +
+        '<h3 style="margin:0 0 6px;font-size:1.05rem;">د. هيثم طلعت</h3>' +
+        '<p class="hero-dua">منصة لمتابعة سلاسل، مناظرات، ومحاضرات د. هيثم طلعت وحفظ تقدمك وملاحظاتك.</p>' +
         '<div style="margin-top:10px;font-size:0.74rem;color:var(--text-subtle);">وضع التشغيل: ' + (ds.mode === "demo" ? "معاينة تجريبية محلية" : "متصل بسحابة Firebase") + '</div>' +
       '</div>';
 
@@ -1324,14 +1324,14 @@
       checkForUpdates(true);
     });
     root.querySelector("#btn-settings-share").addEventListener("click", function () {
-      var shareText = "تطبيق مكتبة محاضرات ودورات الأستاذ الفاضل د. أحمد يحيى إسماعيل رحمه الله (صدقة جارية وعلم يُنتفع به).";
+      var shareText = "تطبيق مكتبة محاضرات ودورات د. هيثم طلعت (صدقة جارية وعلم يُنتفع به).";
       if (state.appConfig && state.appConfig.apkUrl) {
         shareText += "\nرابط التحميل: " + state.appConfig.apkUrl;
       }
       if (window.AndroidBridge && typeof window.AndroidBridge.shareText === "function") {
-        window.AndroidBridge.shareText("مكتبة د. أحمد يحيى إسماعيل", shareText);
+        window.AndroidBridge.shareText("مكتبة د. هيثم طلعت", shareText);
       } else if (navigator.share) {
-        navigator.share({ title: "مكتبة د. أحمد يحيى إسماعيل", text: shareText }).catch(function () {});
+        navigator.share({ title: "مكتبة د. هيثم طلعت", text: shareText }).catch(function () {});
       } else {
         showToast("تم تجهيز نص المشاركة");
       }
@@ -1457,7 +1457,19 @@
     $("demo-auth-banner").classList.remove("hidden");
   }
 
+  var splashFallback = setTimeout(function () {
+    var sp = $("splash-screen");
+    if (sp && !sp.classList.contains("hidden")) {
+      sp.classList.add("hidden");
+      if (!state.user) {
+        $("app-shell").classList.add("hidden");
+        $("auth-screen").classList.remove("hidden");
+      }
+    }
+  }, 4000);
+
   ds.init(function (user) {
+    clearTimeout(splashFallback);
     $("splash-screen").classList.add("hidden");
     var wasLoggedOut = !state.user;
     var prevRole = state.user ? state.user.role : null;

@@ -1,7 +1,7 @@
 {
-  "versionCode": 18,
-  "versionName": "1.1.9",
+  "versionCode": 1,
+  "versionName": "1.0.0",
   "apkUrl": "",
-  "releaseNotes": "تحديث 1.1.9 (build 18): إلغاء مرفقات الصور وPDF بالكامل والعودة إلى الرسائل النصية العادية فقط.",
+  "releaseNotes": "تحويل المشروع بالكامل إلى مكتبة د. هيثم طلعت (الإصدار 1.0.0 / build 1) مع الحفاظ على بنية Firebase وGitHub Actions.",
   "forceUpdate": false
 }
