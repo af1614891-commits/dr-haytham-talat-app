@@ -106,14 +106,32 @@ class MainActivity : AppCompatActivity() {
                 view: WebView,
                 request: WebResourceRequest
             ): Boolean {
-                val reqUrl = request?.url?.toString() ?: ""
-                if (reqUrl.contains("youtube.com/embed") || reqUrl.contains("youtube-nocookie.com/embed")) {
-                    return false
-                }
                 val url = request.url.toString()
-                if (url.startsWith("https://appassets.androidplatform.net/")) {
+
+                // 1) Allow app assets & embedded YouTube players inside WebView
+                if (url.startsWith("https://appassets.androidplatform.net/") ||
+                    url.contains("youtube.com/embed") ||
+                    url.contains("youtube-nocookie.com/embed") ||
+                    url.contains("docs.google.com/gview")
+                ) {
                     return false
                 }
+
+                // 2) Intercept any YouTube watch/short/youtu.be link and open inside the built-in player modal
+                val ytMatch = Regex("(?:youtu\\.be/|youtube\\.com/(?:watch\\?v=|shorts/|live/))([A-Za-z0-9_-]{11})")
+                    .find(url)
+                if (ytMatch != null) {
+                    val vid = ytMatch.groupValues[1]
+                    view.post {
+                        view.evaluateJavascript(
+                            "window.htOpenVideoPlayer && window.htOpenVideoPlayer('مشاهدة المحاضرة', '$vid');",
+                            null
+                        )
+                    }
+                    return true
+                }
+
+                // 3) Any other external URL opens in browser
                 openExternalUrl(url)
                 return true
             }
@@ -178,7 +196,11 @@ class MainActivity : AppCompatActivity() {
         }.toString()
         runOnUiThread {
             if (!isFinishing && !isDestroyed) {
-                webView.evaluateJavascript("window.__onNativeUpdateEvent && window.__onNativeUpdateEvent($payload);", null)
+                webView.evaluateJavascript(
+                    "window.__onNativeUpdateEvent && window.__onNativeUpdateEvent($payload);" +
+                    "window.onApkDownloadProgress && window.onApkDownloadProgress($progress, 0, 0, '$message');",
+                    null
+                )
             }
         }
     }
@@ -292,6 +314,11 @@ class MainActivity : AppCompatActivity() {
             runOnUiThread {
                 Toast.makeText(this@MainActivity, message, Toast.LENGTH_SHORT).show()
             }
+        }
+
+        @JavascriptInterface
+        fun downloadAndInstallApk(apkUrl: String) {
+            downloadAndInstallUpdate(apkUrl, "latest")
         }
 
         @JavascriptInterface
