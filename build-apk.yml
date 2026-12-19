@@ -8,6 +8,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: android-apk-build
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -29,9 +33,10 @@ jobs:
 
       - name: Ensure Android SDK 35
         run: |
-          if [ -n "$ANDROID_HOME" ] && [ ! -d "$ANDROID_HOME/platforms/android-35" ]; then
-            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
-            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+          SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          if [ -n "$SDK_DIR" ] && [ ! -d "$SDK_DIR/platforms/android-35" ]; then
+            yes | "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+            "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
           fi
 
       - name: Prepare Python Pillow for Icons
@@ -338,7 +343,7 @@ jobs:
         with:
           tag_name: v${{ steps.meta.outputs.version_name }}-b${{ steps.meta.outputs.version_code }}
           name: "الإصدار ${{ steps.meta.outputs.version_name }} (Build ${{ steps.meta.outputs.version_code }})"
-          make_latest: true
+          make_latest: "true"
           generate_release_notes: false
           files: |
             release-dist/dr-haytham-talaat-latest.apk
