@@ -1112,3 +1112,30 @@ body.light-theme .stat-pill {
   font-size: 0.82rem;
   cursor: pointer;
 }
+
+.supervision-attachments-bar {
+  display: flex !important;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 12px;
+  margin: 8px 0;
+  background: rgba(15, 39, 54, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+}
+.supervision-attachments-bar .btn-upload-pdf,
+.supervision-attachments-bar .btn-upload-img {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  color: #fff;
+  background: #146c5c;
+}
+.supervision-attachments-bar .btn-upload-img {
+  background: #1f5c8a;
+}

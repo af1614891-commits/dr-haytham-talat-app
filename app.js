@@ -801,12 +801,36 @@
         '<button type="submit" class="btn btn-primary btn-block">إرسال للإشراف</button>' +
       '</form>',
       function (m) {
+        pendingSupervisionAttachment = null;
+        var prevEl = m.querySelector("#modal-att-preview");
+        var mPdf = m.querySelector("#modalPdfInput");
+        var mImg = m.querySelector("#modalImgInput");
+        function bindPicker(inp, kind) {
+          if (!inp) return;
+          inp.addEventListener("change", async function (ev) {
+            var f = ev.target.files && ev.target.files[0];
+            if (!f) return;
+            if (prevEl) prevEl.textContent = "جاري رفع " + f.name + "...";
+            var uploaded = await window.handleSupervisionFileUpload(f, kind);
+            if (uploaded) {
+              pendingSupervisionAttachment = uploaded;
+              if (prevEl) prevEl.textContent = (kind === "pdf" ? "📄 " : "🖼️ ") + uploaded.name + " (جاهز للإرسال)";
+            } else if (prevEl) {
+              prevEl.textContent = "";
+            }
+            ev.target.value = "";
+          });
+        }
+        bindPicker(mPdf, "pdf");
+        bindPicker(mImg, "image");
         m.querySelector("#new-ticket-form").addEventListener("submit", function (e) {
           e.preventDefault();
           var subj = m.querySelector("#tk-subject").value.trim();
           var body = m.querySelector("#tk-body").value.trim();
           if (!subj || !body) return;
-          ds.createTicket(state.user, subj, body).then(function (tid) {
+          var attPayload = pendingSupervisionAttachment ? [pendingSupervisionAttachment] : [];
+          ds.createTicket(state.user, subj, body, attPayload).then(function (tid) {
+            pendingSupervisionAttachment = null;
             closeModal();
             showToast("تم إرسال رسالتك للإشراف");
             openTicketChat(tid);
@@ -1483,6 +1507,27 @@
       </div>
     `;
   };
+
+  
+  // === مرفقات الإشراف (PDF وصور) داخل التذاكر والمحادثات ===
+  window.state = window.state || {};
+  var pendingSupervisionAttachment = null;
+
+  function renderAttachmentHtml(att) {
+    if (!att || !att.url) return "";
+    var safeName = escapeHtml(att.name || "attachment");
+    var safeUrl = escapeHtml(att.url);
+    if (att.kind === "image") {
+      return '<div class="att-box" style="margin-top:8px;">' +
+        '<img src="' + safeUrl + '" alt="' + safeName + '" style="max-width:220px;border-radius:10px;display:block;margin-bottom:6px;" />' +
+        '<button type="button" class="btn btn-ghost btn-sm" onclick="window.downloadSupervisionAttachment(\'' + safeUrl + '\', \'' + safeName + '\')">تحميل الصورة</button>' +
+        '</div>';
+    }
+    return '<div class="att-box" style="margin-top:8px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,0.06);display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
+      '<span>📄 ' + safeName + '</span>' +
+      '<button type="button" class="btn btn-gold btn-sm" onclick="window.downloadSupervisionAttachment(\'' + safeUrl + '\', \'' + safeName + '\')">فتح / تحميل PDF</button>' +
+      '</div>';
+  }
 
   window.downloadSupervisionAttachment = function (urlOrData, fileName) {
     if (!urlOrData) return;

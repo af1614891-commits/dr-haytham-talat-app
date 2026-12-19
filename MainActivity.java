@@ -62,6 +62,8 @@ public class MainActivity extends AppCompatActivity {
 
     private String pendingApkUrl = null;
     private String pendingApkVersion = null;
+    private ValueCallback<Uri[]> filePathCallback = null;
+    private static final int FILECHOOSER_REQUEST_CODE = 2049;
     private boolean waitingForInstallPermission = false;
     private File readyApkFile = null;
 
@@ -116,6 +118,31 @@ public class MainActivity extends AppCompatActivity {
         });
 
         webView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams fileChooserParams) {
+                if (filePathCallback != null) {
+                    filePathCallback.onReceiveValue(null);
+                }
+                filePathCallback = callback;
+                try {
+                    android.content.Intent intent = new android.content.Intent(android.content.Intent.ACTION_GET_CONTENT);
+                    intent.addCategory(android.content.Intent.CATEGORY_OPENABLE);
+                    String[] acceptTypes = fileChooserParams != null ? fileChooserParams.getAcceptTypes() : null;
+                    if (acceptTypes != null && acceptTypes.length > 0 && acceptTypes[0] != null && !acceptTypes[0].isEmpty()) {
+                        intent.setType("*/*");
+                        intent.putExtra(android.content.Intent.EXTRA_MIME_TYPES, new String[]{"application/pdf", "image/*"});
+                    } else {
+                        intent.setType("*/*");
+                        intent.putExtra(android.content.Intent.EXTRA_MIME_TYPES, new String[]{"application/pdf", "image/*"});
+                    }
+                    startActivityForResult(android.content.Intent.createChooser(intent, "اختر ملف PDF أو صورة"), FILECHOOSER_REQUEST_CODE);
+                    return true;
+                } catch (Exception e) {
+                    filePathCallback = null;
+                    return false;
+                }
+            }
+
             @Override
             public boolean onConsoleMessage(ConsoleMessage cm) {
                 return super.onConsoleMessage(cm);
