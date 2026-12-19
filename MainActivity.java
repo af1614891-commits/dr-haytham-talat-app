@@ -368,7 +368,7 @@ public class MainActivity extends AppCompatActivity {
                 obj.put("platform", "android");
                 return obj.toString();
             } catch (Exception e) {
-                return "{"versionCode":1,"versionName":"1.0.0","platform":"android"}";
+                return "{\"versionCode\":1,\"versionName\":\"1.0.0\",\"platform\":\"android\"}";
             }
         }
 
@@ -404,8 +404,7 @@ public class MainActivity extends AppCompatActivity {
                             new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8))) {
                         String line;
                         while ((line = br.readLine()) != null) {
-                            sb.append(line).append('
-');
+                            sb.append(line).append('\n');
                         }
                     }
                     sendFetchCallback(reqId, true, sb.toString());
