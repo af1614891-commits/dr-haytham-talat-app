@@ -31,7 +31,7 @@
   );
 
   const state = {
-    appMeta: { repo: "", releaseJsonUrl: "", versionName: "1.0.16", versionCode: 17 },
+    appMeta: { repo: "", releaseJsonUrl: "", versionName: "1.0.17", versionCode: 18 },
     installedVersionCode: 1,
     installedVersionName: "1.0.0",
     latestRelease: null,
@@ -1576,8 +1576,8 @@
 
 
 ;(function initGitHubAutoUpdateCheckerV15() {
-  const CURRENT_VERSION_CODE = 17;
-  const CURRENT_VERSION_NAME = "1.0.16";
+  const CURRENT_VERSION_CODE = 18;
+  const CURRENT_VERSION_NAME = "1.0.17";
   const DISMISSED_KEY = "ht_dismissed_update_code";
 
   // Clear old dismissed flag if current installed version caught up or surpassed it
@@ -1604,7 +1604,8 @@
   async function checkForAppUpdate(silent = true) {
     try {
       const bust = `?t=${Date.now()}`;
-      const res = await fetch(`version.json${bust}`, { cache: "no-store" });
+      const REMOTE_VERSION_URL = "https://raw.githubusercontent.com/af1614891-commits/dr-haytham-talat-app/main/version.json";
+      const res = await fetch(`${REMOTE_VERSION_URL}${bust}`, { cache: "no-store" });
       if (!res.ok) {
         if (!silent) showManualToast("تعذّر التحقق من التحديثات حالياً");
         return;
