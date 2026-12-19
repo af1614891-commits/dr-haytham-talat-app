@@ -1516,3 +1516,186 @@
 
   document.addEventListener("DOMContentLoaded", init);
 })();
+/* === البحث الذكي في نصوص الفيديوهات (Transcripts Search v1.0) === */
+(function () {
+  "use strict";
+
+  const TRANSCRIPTS_URL =
+    "https://raw.githubusercontent.com/af1614891-commits/dr-haytham-talat-app/main/transcripts.json";
+
+  let cachedChunks = null;
+  let isLoading = false;
+
+  function normalizeAr(str) {
+    return String(str || "")
+      .toLowerCase()
+      .replace(/[\u064B-\u065F\u0670]/g, "") // إزالة التشكيل
+      .replace(/[أإآ]/g, "ا")
+      .replace(/ة/g, "ه")
+      .replace(/ى/g, "ي")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function escapeHtmlLocal(s) {
+    return String(s || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function openVideoAtSecond(title, videoId, startSec) {
+    const sec = Math.max(0, Math.floor(Number(startSec) || 0));
+    const player = document.getElementById("htPlayerModal");
+    if (player && typeof window.htOpenVideoPlayer === "function") {
+      window.htOpenVideoPlayer(title || "مشاهدة المحاضرة", videoId);
+      const iframe = document.getElementById("htPlayerIframe");
+      if (iframe) {
+        iframe.src = `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&rel=0&playsinline=1&start=${sec}`;
+      }
+      return;
+    }
+    const url = `https://www.youtube.com/watch?v=${videoId}&t=${sec}s`;
+    if (window.AndroidBridge && typeof window.AndroidBridge.openExternal === "function") {
+      window.AndroidBridge.openExternal(url);
+    } else {
+      window.open(url, "_blank", "noopener");
+    }
+  }
+
+  async function loadTranscripts() {
+    if (cachedChunks) return cachedChunks;
+    if (isLoading) return [];
+    isLoading = true;
+    try {
+      const res = await fetch(`${TRANSCRIPTS_URL}?t=${Date.now()}`, { cache: "no-store" });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const data = await res.json();
+      cachedChunks = Array.isArray(data) ? data : [];
+      return cachedChunks;
+    } catch (e) {
+      return null;
+    } finally {
+      isLoading = false;
+    }
+  }
+
+  function findVideoTitle(videoId) {
+    const videos = (window.state && Array.isArray(window.state.videos)) ? window.state.videos : [];
+    const found = videos.find((v) => String(v.url || "").includes(videoId) || v.videoId === videoId);
+    return found ? found.title : `فيديو (${videoId})`;
+  }
+
+  function injectSearchBox() {
+    if (document.getElementById("htAiSearchCard")) return;
+    const target = document.getElementById("tab-courses") || document.getElementById("allVideosList")?.parentElement;
+    if (!target) return;
+
+    const card = document.createElement("div");
+    card.id = "htAiSearchCard";
+    card.style.cssText =
+      "margin:12px 0 16px;padding:14px;border-radius:16px;background:rgba(15,118,110,0.12);border:1px solid rgba(16,185,129,0.28);";
+    card.innerHTML = `
+      <div style="font-weight:700;font-size:15px;margin-bottom:8px;display:flex;align-items:center;gap:6px;">
+        <span>🔍</span>
+        <span>البحث الذكي داخل كلام الفيديوهات (الشبهات)</span>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <input id="htAiSearchInput" type="search" placeholder="اكتب سؤالك أو اسم الشبهة..."
+          style="flex:1;padding:10px 12px;border-radius:12px;border:1px solid rgba(148,163,184,0.35);background:rgba(15,23,42,0.55);color:#f8fafc;font-size:14px;outline:none;" />
+        <button id="htAiSearchBtn" type="button" class="btn btn-primary btn-sm" style="white-space:nowrap;padding:0 14px;">بحث</button>
+      </div>
+      <div id="htAiSearchResults" style="margin-top:10px;display:flex;flex-direction:column;gap:8px;"></div>
+    `;
+    target.insertBefore(card, target.firstChild);
+
+    const input = card.querySelector("#htAiSearchInput");
+    const btn = card.querySelector("#htAiSearchBtn");
+    const resultsBox = card.querySelector("#htAiSearchResults");
+
+    async function runSearch() {
+      const rawQ = (input.value || "").trim();
+      if (!rawQ) {
+        resultsBox.innerHTML = "";
+        return;
+      }
+      resultsBox.innerHTML = `<div style="font-size:13px;opacity:0.85;">جاري البحث في نصوص الفيديوهات...</div>`;
+      const chunks = await loadTranscripts();
+      if (chunks === null) {
+        resultsBox.innerHTML = `<div style="font-size:13px;color:#f87171;">تعذر تحميل ملف transcripts.json، تحقق من الإنترنت.</div>`;
+        return;
+      }
+      if (!chunks.length) {
+        resultsBox.innerHTML = `<div style="font-size:13px;opacity:0.85;">ملف transcripts.json فارغ حالياً.</div>`;
+        return;
+      }
+
+      const normQ = normalizeAr(rawQ);
+      const terms = normQ.split(" ").filter((w) => w.length >= 2);
+      const scored = [];
+
+      for (const ch of chunks) {
+        const normText = normalizeAr(ch.text);
+        if (!normText) continue;
+        let score = 0;
+        if (normText.includes(normQ)) score += 10;
+        for (const t of terms) {
+          if (normText.includes(t)) score += 2;
+        }
+        if (score > 0) scored.push({ ch, score });
+      }
+
+      scored.sort((a, b) => b.score - a.score);
+      const top = scored.slice(0, 5);
+
+      if (!top.length) {
+        resultsBox.innerHTML = `<div style="font-size:13px;opacity:0.85;">لم أجد نتيجة مطابقة لـ "${escapeHtmlLocal(rawQ)}". جرّب كلمات أبسط.</div>`;
+        return;
+      }
+
+      resultsBox.innerHTML = top
+        .map(({ ch }) => {
+          const title = findVideoTitle(ch.videoId);
+          const snippet = String(ch.text || "").slice(0, 180) + (String(ch.text || "").length > 180 ? "..." : "");
+          return `
+            <div style="padding:10px 12px;border-radius:12px;background:rgba(15,23,42,0.55);border:1px solid rgba(148,163,184,0.2);">
+              <div style="font-weight:700;font-size:13.5px;margin-bottom:4px;">${escapeHtmlLocal(title)}</div>
+              <div style="font-size:12.5px;opacity:0.85;line-height:1.5;margin-bottom:8px;">${escapeHtmlLocal(snippet)}</div>
+              <button type="button" class="btn btn-primary btn-sm"
+                data-ai-play="${escapeHtmlLocal(ch.videoId)}"
+                data-ai-start="${Number(ch.start) || 0}"
+                data-ai-title="${escapeHtmlLocal(title)}">
+                ▶ شغّل من الدقيقة ${escapeHtmlLocal(ch.timestamp || "00:00")}
+              </button>
+            </div>
+          `;
+        })
+        .join("");
+
+      resultsBox.querySelectorAll("[data-ai-play]").forEach((playBtn) => {
+        playBtn.onclick = () => {
+          openVideoAtSecond(
+            playBtn.dataset.aiTitle,
+            playBtn.dataset.aiPlay,
+            playBtn.dataset.aiStart
+          );
+        };
+      });
+    }
+
+    btn.addEventListener("click", runSearch);
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        runSearch();
+      }
+    });
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", injectSearchBox);
+  } else {
+    injectSearchBox();
+  }
+})();
