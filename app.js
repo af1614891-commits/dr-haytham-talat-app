@@ -31,7 +31,7 @@
   );
 
   const state = {
-    appMeta: { repo: "", releaseJsonUrl: "", versionName: "1.0.8", versionCode: 9 },
+    appMeta: { repo: "", releaseJsonUrl: "", versionName: "1.0.9", versionCode: 10 },
     installedVersionCode: 1,
     installedVersionName: "1.0.0",
     latestRelease: null,
@@ -1489,4 +1489,30 @@
   }
 
   document.addEventListener("DOMContentLoaded", init);
+})();
+
+
+;(function initHtTopUpdateBanner() {
+  function showBanner(info) {
+    const banner = document.getElementById("htUpdateBanner");
+    if (!banner) return;
+    const notesEl = document.getElementById("htUpdateNotes");
+    const dlBtn = document.getElementById("htDownloadUpdateBtn");
+    const dismissBtn = document.getElementById("htDismissUpdateBtn");
+    const verText = info && info.versionName ? `الإصدار ${info.versionName}` : "نسخة أحدث متاحة";
+    if (notesEl) notesEl.textContent = (info && info.changelog) ? `${verText} — ${info.changelog}` : verText;
+    if (dlBtn) {
+      const url = (info && (info.apkUrl || info.downloadUrl || info.url)) || "#";
+      dlBtn.setAttribute("href", url);
+      if (url === "#") {
+        dlBtn.addEventListener("click", (e) => e.preventDefault(), { once: true });
+      }
+    }
+    if (dismissBtn && !dismissBtn.dataset.bound) {
+      dismissBtn.dataset.bound = "1";
+      dismissBtn.addEventListener("click", () => banner.classList.add("hidden"));
+    }
+    banner.classList.remove("hidden");
+  }
+  window.htShowUpdateBanner = showBanner;
 })();
