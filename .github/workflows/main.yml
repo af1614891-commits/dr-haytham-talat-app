@@ -1,4 +1,4 @@
-name: Build & Release Android APK
+Name: Build & Release Android APK
 
 on:
   push:
@@ -6,7 +6,11 @@ on:
   workflow_dispatch:
     inputs:
       version_name_override:
-        description: 'تغيير رقم الإصدار (الافتراضي 1.1.1)'
+        description: 'تغيير رقم الإصدار (الافتراضي من version.json مثل 1.1.2)'
+        required: false
+        type: string
+      version_code_override:
+        description: 'تغيير رقم البناء versionCode (اختياري، مثال 11)'
         required: false
         type: string
       generate_keystore:
@@ -115,9 +119,14 @@ jobs:
           import json, os
           with open('version.json', 'r', encoding='utf-8') as f:
               data = json.load(f)
-          final_vc = 10
-          override = (os.environ.get('VER_OVERRIDE') or '').strip()
-          final_vn = override if override else "1.1.1"
+
+          vc_override = (os.environ.get('VC_OVERRIDE') or '').strip()
+          vn_override = (os.environ.get('VER_OVERRIDE') or '').strip()
+
+          json_vc = int(data.get('versionCode', 11))
+          final_vc = int(vc_override) if vc_override.isdigit() else json_vc
+          final_vn = vn_override if vn_override else str(data.get('versionName', '1.1.2'))
+
           repo = os.environ.get('GITHUB_REPOSITORY', '')
           apk_url = f"https://github.com/{repo}/releases/download/latest/dr-ahmed-yahya-latest.apk" if repo else data.get('apkUrl', '')
           out = {
@@ -136,6 +145,7 @@ jobs:
           PY
         env:
           VER_OVERRIDE: ${{ github.event.inputs.version_name_override }}
+          VC_OVERRIDE: ${{ github.event.inputs.version_code_override }}
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
