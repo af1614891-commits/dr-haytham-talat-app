@@ -1,7 +1,7 @@
 {
-  "versionCode": 16,
-  "versionName": "1.1.7",
+  "versionCode": 18,
+  "versionName": "1.1.9",
   "apkUrl": "",
-  "releaseNotes": "تحديث 1.1.7 (build 16): إصلاح جذري لأزرار إرفاق الصور وPDF في WebView، دعم مرفقات الرسائل في firebase-service.js، وتحسين تكرار الإرسال.",
+  "releaseNotes": "تحديث 1.1.9 (build 18): إلغاء مرفقات الصور وPDF بالكامل والعودة إلى الرسائل النصية العادية فقط.",
   "forceUpdate": false
 }

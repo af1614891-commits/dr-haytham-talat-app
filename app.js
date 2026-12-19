@@ -810,94 +810,22 @@
   }
 
   function openNewTicketModal() {
-    var modalAttachments = [];
     openModal(
       "رسالة جديدة للإشراف",
       '<form id="new-ticket-form">' +
         '<div class="form-group"><label>موضوع الرسالة</label><input id="tk-subject" class="input" required placeholder="مثال: استفسار عن محاضرة / طلب إضافة دورة / بلاغ عن رابط" /></div>' +
-        '<div class="form-group"><label>نص الرسالة</label><textarea id="tk-body" class="textarea" placeholder="اكتب رسالتك بوضوح أو أرفق صورة / PDF..."></textarea></div>' +
-        '<div class="supervision-attachments-bar" style="margin-bottom:10px;display:flex;gap:8px;flex-wrap:wrap;">' +
-          '<button type="button" id="btnPickModalPdf" class="btn-upload-pdf" style="cursor:pointer;">📄 إرفاق PDF</button>' +
-          '<input type="file" id="modalPdfInput" accept="application/pdf,.pdf" style="position:absolute;inset:0;width:100%;height:100%;opacity:0.01;cursor:pointer;" />' +
-          '<button type="button" id="btnPickModalImg" class="btn-upload-img" style="cursor:pointer;">🖼️ إرفاق صورة</button>' +
-          '<input type="file" id="modalImgInput" accept="image/*" style="position:absolute;inset:0;width:100%;height:100%;opacity:0.01;cursor:pointer;" />' +
-        '</div>' +
-        '<div id="modal-att-preview" style="font-size:0.82rem;color:var(--gold);margin-bottom:10px;"></div>' +
+        '<div class="form-group"><label>نص الرسالة</label><textarea id="tk-body" class="textarea" required placeholder="اكتب رسالتك بوضوح..."></textarea></div>' +
         '<button type="submit" class="btn btn-primary btn-block">إرسال للإشراف</button>' +
       '</form>',
       function (m) {
-        var prevEl = m.querySelector("#modal-att-preview");
-        var mPdf = m.querySelector("#modalPdfInput");
-        var mImg = m.querySelector("#modalImgInput");
-        var btnPdf = m.querySelector("#btnPickModalPdf");
-        var btnImg = m.querySelector("#btnPickModalImg");
-        if (btnPdf && mPdf) {
-          btnPdf.addEventListener("click", function (ev) {
-            ev.preventDefault();
-            ev.stopPropagation();
-            try { mPdf.value = ""; } catch (e) {}
-            mPdf.click();
-          });
-        }
-        if (btnImg && mImg) {
-          btnImg.addEventListener("click", function (ev) {
-            ev.preventDefault();
-            ev.stopPropagation();
-            try { mImg.value = ""; } catch (e) {}
-            mImg.click();
-          });
-        }
-        function renderPreview() {
-          if (!prevEl) return;
-          if (!modalAttachments.length) { prevEl.innerHTML = ""; return; }
-          prevEl.innerHTML = modalAttachments.map(function (a, i) {
-            return '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border-radius:8px;background:var(--surface-2);margin-bottom:4px;">' +
-              '<span>' + (a.kind === "pdf" ? "📄 " : "🖼️ ") + escapeHtml(a.name) + '</span>' +
-              '<button type="button" class="btn btn-ghost btn-sm" data-rm-att="' + i + '">✕</button>' +
-            '</div>';
-          }).join("");
-          prevEl.querySelectorAll("[data-rm-att]").forEach(function (btn) {
-            btn.addEventListener("click", function () {
-              var idx = Number(btn.getAttribute("data-rm-att"));
-              modalAttachments.splice(idx, 1);
-              renderPreview();
-            });
-          });
-        }
-        function bindPicker(inp, kind) {
-          if (!inp) return;
-          inp.addEventListener("change", async function (ev) {
-            var f = ev.target.files && ev.target.files[0];
-            if (!f) return;
-            if (prevEl) prevEl.textContent = "جاري تجهيز " + f.name + "...";
-            try {
-              var uploaded = await window.handleSupervisionFileUpload(f, kind);
-              if (uploaded) {
-                modalAttachments.push(uploaded);
-                renderPreview();
-                showToast("تم إرفاق " + (kind === "pdf" ? "ملف PDF" : "الصورة"));
-              }
-            } catch (err) {
-              showToast(err.message || "تعذر إرفاق الملف");
-            }
-            ev.target.value = "";
-          });
-        }
-        bindPicker(mPdf, "pdf");
-        bindPicker(mImg, "image");
         m.querySelector("#new-ticket-form").addEventListener("submit", function (e) {
           e.preventDefault();
           var subj = m.querySelector("#tk-subject").value.trim();
           var body = m.querySelector("#tk-body").value.trim();
-          if (!subj && !modalAttachments.length) { showToast("اكتب موضوع الرسالة أو أرفق ملفاً"); return; }
-          var finalSubject = subj || (modalAttachments[0].kind === "pdf" ? "ملف PDF للإشراف" : "صورة للإشراف");
-          var finalBody = body || (modalAttachments.length ? "مرفق: " + modalAttachments.map(function (x) { return x.name; }).join(", ") : "");
-          var submitBtn = m.querySelector("button[type='submit']");
+          if (!subj || !body) { showToast("يرجى كتابة موضوع الرسالة ونصها"); return; }
+          var submitBtn = m.querySelector("button[type=\'submit\']");
           if (submitBtn) submitBtn.disabled = true;
-          ds.createTicket(state.user, finalSubject, finalBody, modalAttachments).then(function (tid) {
-            modalAttachments = [];
-            if (mPdf) { try { mPdf.value = ""; } catch (e) {} }
-            if (mImg) { try { mImg.value = ""; } catch (e) {} }
+          ds.createTicket(state.user, subj, body).then(function (tid) {
             closeModal();
             showToast("تم إرسال رسالتك للإشراف");
             if (tid) openTicketChat(tid);
@@ -910,7 +838,7 @@
     );
   }
 
-  function renderSupportView() {
+  function renderSupportView() { {
     var root = $("view-support");
 
     if (state.activeTicketId) {
@@ -947,29 +875,11 @@
             state.activeTicketMessages.map(function (msg) {
               var isMine = msg.senderId === state.user.uid;
               var isAdmMsg = msg.senderRole === "admin" || msg.senderRole === "super_admin";
-              var atts = Array.isArray(msg.attachments) ? msg.attachments : [];
-              var attHtml = atts.map(function (a) {
-                if (!a || !a.url) return "";
-                if (a.kind === "image") {
-                  return '<div class="att-box" style="margin-top:8px;"><img src="' + escapeHtml(a.url) + '" alt="' + escapeHtml(a.name || "image") + '" style="max-width:220px;border-radius:10px;display:block;margin-bottom:6px;" /><button type="button" class="btn btn-ghost btn-sm" onclick="window.downloadSupervisionAttachment(\'' + escapeHtml(a.url) + '\', \'' + escapeHtml(a.name || "image.jpg") + '\')">تحميل الصورة</button></div>';
-                }
-                return '<div class="supervision-attachment-card"><span>📄 ' + escapeHtml(a.name || "file.pdf") + '</span><button type="button" class="supervision-download-btn" onclick="window.downloadSupervisionAttachment(\'' + escapeHtml(a.url) + '\', \'' + escapeHtml(a.name || "file.pdf") + '\')">فتح / تحميل PDF</button></div>';
-              }).join("");
-              return '<div class="msg-bubble ' + (isMine ? "msg-mine" : ("msg-other" + (isAdmMsg ? " msg-admin-reply" : ""))) + '">' +
-                '<div class="msg-meta">' + escapeHtml(msg.senderName) + (isAdmMsg ? " (الإشراف)" : "") + ' • ' + escapeHtml(formatDate(msg.createdAt)) + '</div>' +
-                escapeHtml(msg.text) + attHtml +
+              escapeHtml(msg.text) +
               '</div>';
             }).join("") +
           '</div>' +
-          '<div id="chat-att-preview" style="font-size:0.8rem;color:var(--gold);margin:6px 0;"></div>' +
-          '<form id="chat-reply-form" class="chat-composer" style="flex-wrap:wrap;">' +
-            '<button type="button" id="btnChatPickImg" class="btn btn-secondary btn-sm" style="height:44px;">🖼️ صورة</button>' +
-            '<input type="file" id="chatImgInput" accept="image/*" style="position:absolute;inset:0;width:100%;height:100%;opacity:0.01;cursor:pointer;" />' +
-            '<button type="button" id="btnChatPickPdf" class="btn btn-secondary btn-sm" style="height:44px;">📄 PDF</button>' +
-            '<input type="file" id="chatPdfInput" accept="application/pdf,.pdf" style="position:absolute;inset:0;width:100%;height:100%;opacity:0.01;cursor:pointer;" />' +
-            '<textarea id="chat-reply-input" class="textarea" style="flex:1;min-width:160px;" placeholder="' + (adminReplying ? "اكتب رد الإشراف هنا..." : "اكتب ردك هنا...") + '"></textarea>' +
-            '<button type="submit" class="btn btn-primary" style="height:44px;">إرسال</button>' +
-          '</form>' +
+          ''<form id="chat-reply-form" class="chat-composer">' +  '<textarea id="chat-reply-input" class="textarea" placeholder="' + (adminReplying ? "اكتب رد الإشراف هنا..." : "اكتب ردك هنا...") + '"></textarea>' +  '<button type="submit" class="btn btn-primary">إرسال</button>' +'</form>' +' +
         '</div>';
 
       var statusBtn = root.querySelector("#btn-toggle-ticket-status");
@@ -981,58 +891,14 @@
           });
         });
       }
-      var chatAtts = [];
-      var cPrev = root.querySelector("#chat-att-preview");
-      var cImg = root.querySelector("#chatImgInput");
-      var cPdf = root.querySelector("#chatPdfInput");
-      var bImg = root.querySelector("#btnChatPickImg");
-      var bPdf = root.querySelector("#btnChatPickPdf");
-      function renderChatAtts() {
-        if (!cPrev) return;
-        if (!chatAtts.length) { cPrev.innerHTML = ""; return; }
-        cPrev.innerHTML = chatAtts.map(function (a, idx) {
-          return '<span style="display:inline-flex;align-items:center;gap:6px;background:var(--surface-2);padding:4px 8px;border-radius:8px;margin-left:6px;">' +
-            (a.kind === "pdf" ? "📄 " : "🖼️ ") + escapeHtml(a.name) +
-            ' <button type="button" data-rm-catt="' + idx + '" style="background:none;border:none;color:var(--danger);cursor:pointer;">✕</button></span>';
-        }).join("");
-        cPrev.querySelectorAll("[data-rm-catt]").forEach(function (btn) {
-          btn.addEventListener("click", function () {
-            chatAtts.splice(Number(btn.getAttribute("data-rm-catt")), 1);
-            renderChatAtts();
-          });
-        });
-      }
-      function bindChatPicker(inp, kind) {
-        if (!inp) return;
-        inp.addEventListener("change", async function (ev) {
-          var f = ev.target.files && ev.target.files[0];
-          if (!f) return;
-          if (cPrev) cPrev.textContent = "جاري تجهيز " + f.name + "...";
-          try {
-            var up = await window.handleSupervisionFileUpload(f, kind);
-            if (up) { chatAtts.push(up); renderChatAtts(); showToast("تم إرفاق الملف"); }
-          } catch (err) { showToast(err.message || "تعذر إرفاق الملف"); }
-          ev.target.value = "";
-        });
-      }
-      if (bImg && cImg) bImg.addEventListener("click", function () { try { cImg.value = ""; } catch (e) {} cImg.click(); });
-      if (bPdf && cPdf) bPdf.addEventListener("click", function () { try { cPdf.value = ""; } catch (e) {} cPdf.click(); });
-      bindChatPicker(cImg, "image");
-      bindChatPicker(cPdf, "pdf");
 
       root.querySelector("#chat-reply-form").addEventListener("submit", function (e) {
         e.preventDefault();
         var input = root.querySelector("#chat-reply-input");
         var txt = input.value.trim();
-        if (!txt && !chatAtts.length) return;
-        var attsToSend = chatAtts.slice();
+        if (!txt) return;
         input.value = "";
-        chatAtts = [];
-        renderChatAtts();
-        var sendPromise = (typeof ds.sendTicketMessageWithAttachments === "function")
-          ? ds.sendTicketMessageWithAttachments(ticket.id, state.user, txt || (attsToSend[0].kind === "pdf" ? "ملف PDF" : "صورة"), adminReplying, attsToSend)
-          : ds.sendTicketMessage(ticket.id, state.user, txt || (attsToSend[0].kind === "pdf" ? "ملف PDF" : "صورة"), adminReplying);
-        sendPromise.catch(function (err) {
+        ds.sendTicketMessage(ticket.id, state.user, txt, adminReplying).catch(function (err) {
           showToast(err.message);
         });
       });
@@ -1079,7 +945,7 @@
                 '<div class="ticket-subject">' + (isUnread ? "● " : "") + escapeHtml(t.subject) + '</div>' +
                 '<span class="status-badge status-' + escapeHtml(t.status) + '">' + statusLabel(t.status) + '</span>' +
               '</div>' +
-              '<div class="ticket-preview">' + escapeHtml(t.lastMessage || "") + (Array.isArray(t.attachments) && t.attachments.length ? ' • ' + t.attachments.length + ' مرفق' : '') + '</div>' +
+              '<div class="ticket-preview">' + escapeHtml(t.lastMessage || "") + '</div>' +
               '<div class="ticket-meta">' +
                 '<span>' + escapeHtml(t.userName) + ' (' + escapeHtml(t.userEmail) + ')</span>' +
                 '<span>' + escapeHtml(formatDate(t.updatedAt)) + '</span>' +
@@ -1620,297 +1486,3 @@
     }
   });
 })();
-
-
-// === تحديثات السلاسل والدورات، شريط التقدم، ومرفقات الإشراف (PDF وصور) ===
-(function () {
-  window.getContentTypeLabel = function (type) {
-    return type === 'course' ? 'دورة' : 'سلسلة';
-  };
-
-  window.renderCourseProgressBar = function (completedCount, totalCount) {
-    const total = Math.max(0, Number(totalCount) || 0);
-    const completed = Math.min(total, Math.max(0, Number(completedCount) || 0));
-    const pct = total > 0 ? Math.round((completed / total) * 100) : 0;
-    return `
-      <div class="course-progress-wrapper" data-progress="${pct}">
-        <div class="course-progress-header">
-          <span>تقدم الدورة: ${completed} / ${total}</span>
-          <span>${pct}%</span>
-        </div>
-        <div class="course-progress-bar">
-          <div class="course-progress-fill" style="width:${pct}%;"></div>
-        </div>
-      </div>
-    `;
-  };
-
-  
-  // === مرفقات الإشراف (PDF وصور) داخل التذاكر والمحادثات ===
-  window.state = window.state || {};
-  var pendingSupervisionAttachment = null;
-
-  function renderAttachmentHtml(att) {
-    if (!att || !att.url) return "";
-    var safeName = escapeHtml(att.name || "attachment");
-    var safeUrl = escapeHtml(att.url);
-    if (att.kind === "image") {
-      return '<div class="att-box" style="margin-top:8px;">' +
-        '<img src="' + safeUrl + '" alt="' + safeName + '" style="max-width:220px;border-radius:10px;display:block;margin-bottom:6px;" />' +
-        '<button type="button" class="btn btn-ghost btn-sm" onclick="window.downloadSupervisionAttachment(\'' + safeUrl + '\', \'' + safeName + '\')">تحميل الصورة</button>' +
-        '</div>';
-    }
-    return '<div class="att-box" style="margin-top:8px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,0.06);display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
-      '<span>📄 ' + safeName + '</span>' +
-      '<button type="button" class="btn btn-gold btn-sm" onclick="window.downloadSupervisionAttachment(\'' + safeUrl + '\', \'' + safeName + '\')">فتح / تحميل PDF</button>' +
-      '</div>';
-  }
-
-  window.downloadSupervisionAttachment = function (urlOrData, fileName) {
-    if (!urlOrData) return;
-    const link = document.createElement('a');
-    link.href = urlOrData;
-    link.download = fileName || 'attachment';
-    link.target = '_blank';
-    link.rel = 'noopener noreferrer';
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-  };
-
-  async function compressImageIfNeeded(file) {
-    try {
-      if (!file || !file.type || !file.type.startsWith('image/')) return file;
-      if (file.size <= 1100 * 1024) return file;
-      var dataUrl = await new Promise(function (resolve, reject) {
-        var r = new FileReader();
-        r.onload = function () { resolve(r.result); };
-        r.onerror = reject;
-        r.readAsDataURL(file);
-      });
-      var img = await new Promise(function (resolve, reject) {
-        var im = new Image();
-        im.onload = function () { resolve(im); };
-        im.onerror = reject;
-        im.src = dataUrl;
-      });
-      var maxDim = 1280;
-      var w = img.width || 1280;
-      var h = img.height || 1280;
-      if (w > maxDim || h > maxDim) {
-        if (w >= h) { h = Math.round((h * maxDim) / w); w = maxDim; }
-        else { w = Math.round((w * maxDim) / h); h = maxDim; }
-      }
-      var canvas = document.createElement('canvas');
-      canvas.width = w;
-      canvas.height = h;
-      var ctx = canvas.getContext('2d');
-      ctx.drawImage(img, 0, 0, w, h);
-      var blob = await new Promise(function (resolve) {
-        canvas.toBlob(resolve, 'image/jpeg', 0.78);
-      });
-      if (!blob || blob.size >= file.size) return file;
-      return new File([blob], (file.name || 'image').replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' });
-    } catch (e) {
-      return file;
-    }
-  }
-
-  window.handleSupervisionFileUpload = async function (file, kind) {
-    if (!file) return null;
-    var lower = (file.name || '').toLowerCase();
-    if (kind === 'pdf' && file.type !== 'application/pdf' && !lower.endsWith('.pdf')) {
-      alert('يرجى اختيار ملف PDF صالح.');
-      return null;
-    }
-    var isImgMime = (file.type && file.type.startsWith('image/')) || /\.(jpg|jpeg|png|webp|gif|heic|heif)$/.test(lower);
-    if (kind === 'image' && !isImgMime) {
-      alert('يرجى اختيار صورة صالحة.');
-      return null;
-    }
-    var processed = kind === 'image' ? await compressImageIfNeeded(file) : file;
-    if (window.FirebaseService && typeof window.FirebaseService.uploadSupervisionAttachment === 'function') {
-      return await window.FirebaseService.uploadSupervisionAttachment(processed, kind);
-    }
-    var url = await new Promise(function (resolve, reject) {
-      var r = new FileReader();
-      r.onload = function () { resolve(r.result); };
-      r.onerror = reject;
-      r.readAsDataURL(processed);
-    });
-    return { name: processed.name, kind: kind, size: processed.size, url: url };
-  };
-
-  document.addEventListener('DOMContentLoaded', function () {
-    const pdfInput = document.getElementById('supervisionPdfInput');
-    const imgInput = document.getElementById('supervisionImageInput');
-    if (pdfInput) {
-      pdfInput.addEventListener('change', async function (e) {
-        const file = e.target.files && e.target.files[0];
-        if (file) await window.handleSupervisionFileUpload(file, 'pdf');
-        e.target.value = '';
-      });
-    }
-    if (imgInput) {
-      imgInput.addEventListener('change', async function (e) {
-        const file = e.target.files && e.target.files[0];
-        if (file) await window.handleSupervisionFileUpload(file, 'image');
-        e.target.value = '';
-      });
-    }
-  });
-})();
-
-
-  // === رسالة عامة من الأدمن الرئيسي (المالك) عند فتح التطبيق ===
-  window.ownerBroadcastState = window.ownerBroadcastState || { loaded: false, data: null };
-
-  window.saveOwnerBroadcast = async function (payload) {
-    var title = (payload && payload.title ? String(payload.title) : "رسالة من إدارة المكتبة").trim();
-    var message = (payload && payload.message ? String(payload.message) : "").trim();
-    var active = payload && payload.active !== undefined ? Boolean(payload.active) : true;
-    var broadcastId = "bc_" + Date.now();
-    var docData = {
-      id: broadcastId,
-      title: title || "رسالة من إدارة المكتبة",
-      message: message,
-      active: active && Boolean(message),
-      updatedAt: new Date().toISOString()
-    };
-    try {
-      if (window.firebase && firebase.firestore && window.db) {
-        await window.db.collection("app_config").doc("broadcast").set(docData, { merge: true });
-      }
-    } catch (e) {
-      console.warn("Firestore broadcast save fallback:", e);
-    }
-    try {
-      localStorage.setItem("owner_broadcast_doc_v1", JSON.stringify(docData));
-      localStorage.removeItem("owner_broadcast_dismissed_id");
-    } catch (e) {}
-    return docData;
-  };
-
-  window.showOwnerBroadcastModal = function (docData) {
-    if (!docData || !docData.active || !docData.message) return;
-    if (document.getElementById("owner-broadcast-modal")) return;
-    var overlay = document.createElement("div");
-    overlay.id = "owner-broadcast-modal";
-    overlay.style.cssText = "position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,0.72);display:flex;align-items:center;justify-content:center;padding:18px;";
-    overlay.innerHTML =
-      '<div style="width:100%;max-width:440px;background:#0f1d24;color:#f4f7f8;border:1px solid rgba(212,175,55,0.45);border-radius:18px;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,0.5);text-align:right;direction:rtl;">' +
-        '<div style="font-size:1.05rem;font-weight:700;color:#e6c86e;margin-bottom:10px;">📢 ' + escapeHtml(docData.title || "رسالة من إدارة المكتبة") + '</div>' +
-        '<div style="font-size:0.95rem;line-height:1.7;white-space:pre-wrap;margin-bottom:18px;color:#e8eef0;">' + escapeHtml(docData.message) + '</div>' +
-        '<button type="button" id="owner-broadcast-ok-btn" class="btn btn-gold" style="width:100%;padding:11px;border-radius:12px;font-weight:700;">تم الاطلاع</button>' +
-      '</div>';
-    document.body.appendChild(overlay);
-    document.getElementById("owner-broadcast-ok-btn").addEventListener("click", function () {
-      try {
-        localStorage.setItem("owner_broadcast_dismissed_id", String(docData.id || docData.updatedAt || "v1"));
-      } catch (e) {}
-      overlay.remove();
-    });
-  };
-
-  async function checkOwnerBroadcastOnLaunch() {
-    var docData = null;
-    try {
-      if (window.firebase && firebase.firestore && window.db) {
-        var snap = await window.db.collection("app_config").doc("broadcast").get();
-        if (snap && snap.exists) docData = snap.data();
-      }
-    } catch (e) {}
-    if (!docData) {
-      try {
-        var raw = localStorage.getItem("owner_broadcast_doc_v1");
-        if (raw) docData = JSON.parse(raw);
-      } catch (e) {}
-    }
-    if (!docData || !docData.active || !docData.message) return;
-    var currentId = String(docData.id || docData.updatedAt || "v1");
-    var dismissed = "";
-    try { dismissed = localStorage.getItem("owner_broadcast_dismissed_id") || ""; } catch (e) {}
-    if (dismissed === currentId) return;
-    window.showOwnerBroadcastModal(docData);
-  }
-
-  // إزالة أزرار إرسال PDF/صورة الخارجية من محفوظاتي والأدمن وإبقاؤها داخل الإشراف فقط
-  function enforceSupervisionOnlyUploadBars() {
-    var buttons = Array.prototype.slice.call(document.querySelectorAll("button, a"));
-    buttons.forEach(function (el) {
-      var txt = (el.textContent || "").trim();
-      if (txt === "إرسال PDF للإشراف" || txt === "إرسال صورة للإشراف") {
-        var insideSupervision = el.closest("#tab-support, #support-view, [data-tab='support'], .support-section, #new-ticket-modal, .modal");
-        var insideSavedOrAdmin = el.closest("#tab-saved, #saved-view, #tab-admin, #admin-view, [data-tab='saved'], [data-tab='admin']");
-        if (insideSavedOrAdmin || !insideSupervision) {
-          var wrap = el.closest(".support-upload-bar, .upload-actions-bar, .quick-upload-bar");
-          if (wrap && wrap.querySelectorAll("button").length <= 3) {
-            wrap.remove();
-          } else {
-            el.remove();
-          }
-        }
-      }
-    });
-  }
-
-  // إضافة قسم رسالة المالك العامة داخل لوحة الأدمن
-  function injectOwnerBroadcastAdminCard() {
-    var adminContainer = document.querySelector("#tab-admin, #admin-view, [data-section='admin']");
-    if (!adminContainer || document.getElementById("owner-broadcast-admin-card")) return;
-    var isOwner = false;
-    try {
-      var u = (typeof state !== "undefined" && state.user) || window.currentUser || null;
-      isOwner = Boolean(u && (u.role === "owner" || u.isOwner === true || String(u.email || "").toLowerCase().includes("z92493425")));
-    } catch (e) {}
-    if (!isOwner) return;
-
-    var card = document.createElement("div");
-    card.id = "owner-broadcast-admin-card";
-    card.className = "card";
-    card.style.cssText = "margin-top:16px;padding:16px;border:1px solid rgba(212,175,55,0.35);border-radius:14px;";
-    card.innerHTML =
-      '<h3 class="section-title" style="margin-bottom:8px;">📢 رسالة عامة لكل المستخدمين (تظهر عند فتح التطبيق)</h3>' +
-      '<input id="owner-bc-title" type="text" placeholder="عنوان الرسالة (مثال: تنويه هام)" style="width:100%;margin-bottom:8px;padding:10px;border-radius:10px;" />' +
-      '<textarea id="owner-bc-msg" rows="3" placeholder="اكتب الرسالة التي ستظهر لكل مستخدم أول ما يفتح التطبيق..." style="width:100%;margin-bottom:10px;padding:10px;border-radius:10px;"></textarea>' +
-      '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
-        '<button type="button" id="owner-bc-publish" class="btn btn-gold">نشر للجميع الآن</button>' +
-        '<button type="button" id="owner-bc-clear" class="btn btn-ghost">إيقاف الرسالة</button>' +
-      '</div>';
-    adminContainer.appendChild(card);
-
-    document.getElementById("owner-bc-publish").addEventListener("click", async function () {
-      var t = document.getElementById("owner-bc-title").value;
-      var m = document.getElementById("owner-bc-msg").value;
-      if (!m.trim()) {
-        if (typeof showToast === "function") showToast("اكتب نص الرسالة أولاً");
-        return;
-      }
-      await window.saveOwnerBroadcast({ title: t, message: m, active: true });
-      if (typeof showToast === "function") showToast("تم نشر الرسالة العامة لجميع المستخدمين");
-    });
-
-    document.getElementById("owner-bc-clear").addEventListener("click", async function () {
-      await window.saveOwnerBroadcast({ title: "", message: "", active: false });
-      if (typeof showToast === "function") showToast("تم إيقاف الرسالة العامة");
-    });
-  }
-
-  var observer = new MutationObserver(function () {
-    enforceSupervisionOnlyUploadBars();
-    injectOwnerBroadcastAdminCard();
-    document.querySelectorAll("h1, h2, h3, .section-title").forEach(function (el) {
-      if (el.textContent && el.textContent.indexOf("السلاسل والسلاسل والدورات") !== -1) {
-        el.textContent = el.textContent.replace(/السلاسل والسلاسل والدورات/g, "السلاسل والدورات");
-      }
-    });
-  });
-
-  document.addEventListener("DOMContentLoaded", function () {
-    enforceSupervisionOnlyUploadBars();
-    injectOwnerBroadcastAdminCard();
-    setTimeout(checkOwnerBroadcastOnLaunch, 900);
-    if (document.body) {
-      observer.observe(document.body, { childList: true, subtree: true });
-    }
-  });
