@@ -1,4 +1,4 @@
-Name: Build & Release Android APK
+name: Build & Release Android APK
 
 on:
   push:
