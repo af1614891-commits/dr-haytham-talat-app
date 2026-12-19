@@ -440,13 +440,13 @@
     if (state.selectedCourseId) {
       var c = state.courses.find(function (x) { return x.id === state.selectedCourseId; });
       $("topbar-title").textContent = c ? c.title : "الدورة";
-      $("topbar-sub").textContent = "مكتبة د. هيثم طلعت";
+      $("topbar-sub").textContent = "دكتور هيثم طلعت قاب";
       $("view-course").classList.remove("hidden");
       renderCourseDetailView();
       return;
     }
 
-    $("topbar-title").textContent = "مكتبة د. هيثم طلعت";
+    $("topbar-title").textContent = "دكتور هيثم طلعت قاب";
     $("topbar-sub").textContent = ds.mode === "demo" ? "وضع المعاينة التجريبي" : "سلاسل ومحاضرات علمية وفكرية";
 
     if (state.activeTab === "home") {
@@ -875,11 +875,13 @@
             state.activeTicketMessages.map(function (msg) {
               var isMine = msg.senderId === state.user.uid;
               var isAdmMsg = msg.senderRole === "admin" || msg.senderRole === "super_admin";
-              escapeHtml(msg.text) +
+              return '<div class="msg-bubble ' + (isMine ? "msg-mine" : "msg-other" + (isAdmMsg ? " msg-admin-reply" : "")) + '">' +
+                '<div class="msg-meta">' + escapeHtml(msg.senderName || "") + ' • ' + escapeHtml(formatDate(msg.createdAt)) + '</div>' +
+                escapeHtml(msg.text) +
               '</div>';
             }).join("") +
           '</div>' +
-          '<form id="chat-reply-form" class="chat-composer">' +  '<textarea id="chat-reply-input" class="textarea" placeholder="' + (adminReplying ? "اكتب رد الإشراف هنا..." : "اكتب ردك هنا...") + '"></textarea>' +  '<button type="submit" class="btn btn-primary">إرسال</button>' +'</form>' +' +
+          '<form id="chat-reply-form" class="chat-composer">' +  '<textarea id="chat-reply-input" class="textarea" placeholder="' + (adminReplying ? "اكتب رد الإشراف هنا..." : "اكتب ردك هنا...") + '"></textarea>' +  '<button type="submit" class="btn btn-primary">إرسال</button>' +'</form>' +
         '</div>';
 
       var statusBtn = root.querySelector("#btn-toggle-ticket-status");
@@ -1329,9 +1331,9 @@
         shareText += "\nرابط التحميل: " + state.appConfig.apkUrl;
       }
       if (window.AndroidBridge && typeof window.AndroidBridge.shareText === "function") {
-        window.AndroidBridge.shareText("مكتبة د. هيثم طلعت", shareText);
+        window.AndroidBridge.shareText("دكتور هيثم طلعت قاب", shareText);
       } else if (navigator.share) {
-        navigator.share({ title: "مكتبة د. هيثم طلعت", text: shareText }).catch(function () {});
+        navigator.share({ title: "دكتور هيثم طلعت قاب", text: shareText }).catch(function () {});
       } else {
         showToast("تم تجهيز نص المشاركة");
       }
@@ -1468,9 +1470,11 @@
     }
   }, 4000);
 
-  ds.init(function (user) {
-    clearTimeout(splashFallback);
-    $("splash-screen").classList.add("hidden");
+  try {
+    ds.init(function (user) {
+      clearTimeout(splashFallback);
+      var sp = $("splash-screen");
+      if (sp) sp.classList.add("hidden");
     var wasLoggedOut = !state.user;
     var prevRole = state.user ? state.user.role : null;
     state.user = user;
@@ -1486,15 +1490,22 @@
     $("app-shell").classList.remove("hidden");
     applyTheme(user.theme || "dark");
 
-    if (wasLoggedOut) {
-      state.activeTab = "home";
-      state.selectedCourseId = null;
-      startDataSubscriptions();
-    } else if (prevRole !== user.role) {
-      startDataSubscriptions();
-      renderApp();
-    } else {
-      renderApp();
-    }
-  });
+      if (wasLoggedOut) {
+        state.activeTab = "home";
+        state.selectedCourseId = null;
+        startDataSubscriptions();
+      } else if (prevRole !== user.role) {
+        startDataSubscriptions();
+        renderApp();
+      } else {
+        renderApp();
+      }
+    });
+  } catch (e) {
+    clearTimeout(splashFallback);
+    var sp = $("splash-screen");
+    if (sp) sp.classList.add("hidden");
+    var auth = $("auth-screen");
+    if (auth) auth.classList.remove("hidden");
+  }
 })();

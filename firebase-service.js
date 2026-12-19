@@ -213,7 +213,7 @@
         latestVersionCode: 1,
         latestVersionName: "1.0.0",
         apkUrl: "",
-        releaseNotes: "الإصدار الأول من مكتبة د. هيثم طلعت.",
+        releaseNotes: "الإصدار الأول من دكتور هيثم طلعت قاب.",
         forceUpdate: false,
         githubVersionJsonUrl: (window.APP_CONFIG && window.APP_CONFIG.defaultUpdateJsonUrl) || "",
         updatedAt: now
