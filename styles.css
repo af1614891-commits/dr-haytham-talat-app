@@ -1861,3 +1861,46 @@ body.light .ht-player-sheet {
   background: rgba(255, 255, 255, 0.18);
   color: #FFFFFF;
 }
+
+
+/* === v1.0.21 In-App Download Progress Bar === */
+#htCleanUpdateBanner {
+  flex-direction: column;
+  align-items: stretch;
+}
+.ht-upd-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.ht-upd-progress-wrap {
+  display: none;
+  margin-top: 8px;
+  width: 100%;
+}
+.ht-upd-progress-wrap.active {
+  display: block;
+}
+.ht-upd-progress-track {
+  width: 100%;
+  height: 8px;
+  background: rgba(255, 255, 255, 0.22);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.ht-upd-progress-fill {
+  width: 0%;
+  height: 100%;
+  background: #34D399;
+  border-radius: 999px;
+  transition: width 0.2s ease;
+}
+.ht-upd-progress-text {
+  font-size: 11px;
+  font-weight: 700;
+  margin-top: 4px;
+  display: flex;
+  justify-content: space-between;
+  opacity: 0.95;
+}

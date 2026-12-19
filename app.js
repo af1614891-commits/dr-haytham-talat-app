@@ -31,7 +31,7 @@
   );
 
   const state = {
-    appMeta: { repo: "", releaseJsonUrl: "", versionName: "1.0.20", versionCode: 21 },
+    appMeta: { repo: "", releaseJsonUrl: "", versionName: "1.0.21", versionCode: 22 },
     installedVersionCode: 1,
     installedVersionName: "1.0.0",
     latestRelease: null,
@@ -1576,8 +1576,8 @@
 
 
 ;(function initGitHubAutoUpdateCheckerV15() {
-  const CURRENT_VERSION_CODE = 21;
-  const CURRENT_VERSION_NAME = "1.0.20";
+  const CURRENT_VERSION_CODE = 22;
+  const CURRENT_VERSION_NAME = "1.0.21";
   const DISMISSED_KEY = "ht_dismissed_update_code";
 
   // Clear old dismissed flag if current installed version caught up or surpassed it
@@ -2068,8 +2068,8 @@
 
 
 ;(function initCleanUnifiedUpdaterV19() {
-  const CURRENT_CODE = 21;
-  const CURRENT_NAME = "1.0.20";
+  const CURRENT_CODE = 22;
+  const CURRENT_NAME = "1.0.21";
   const REMOTE_URL = "https://raw.githubusercontent.com/af1614891-commits/dr-haytham-talat-app/main/version.json";
   const FALLBACK_URL = "https://github.com/af1614891-commits/dr-haytham-talat-app/releases/latest";
 
@@ -2214,4 +2214,199 @@
       window.htOpenVideoPlayer((titleEl && titleEl.textContent.trim()) || "مشاهدة المحاضرة", vid);
     }
   }, true);
+})();
+
+
+;(function initV21ProFixes() {
+  const CURRENT_CODE = 22;
+  const CURRENT_NAME = "1.0.21";
+  const REMOTE_URL = "https://raw.githubusercontent.com/af1614891-commits/dr-haytham-talat-app/main/version.json";
+  const FALLBACK_URL = "https://github.com/af1614891-commits/dr-haytham-talat-app/releases/latest";
+
+  // Expose progress callback for native Android downloader
+  window.onApkDownloadProgress = function(percent, downloadedMb, totalMb, statusText) {
+    const wrap = document.getElementById("htUpdProgressWrap");
+    const fill = document.getElementById("htUpdProgressFill");
+    const pctEl = document.getElementById("htUpdProgressPct");
+    const stEl = document.getElementById("htUpdProgressStatus");
+    if (wrap) wrap.classList.add("active");
+    const p = Math.max(0, Math.min(100, Number(percent || 0)));
+    if (fill) fill.style.width = p + "%";
+    if (pctEl) pctEl.textContent = p + "%";
+    if (stEl) {
+      if (statusText) stEl.textContent = statusText;
+      else if (totalMb > 0) stEl.textContent = `جاري التحميل: ${downloadedMb} / ${totalMb} MB`;
+      else stEl.textContent = `جاري تنزيل التحديث...`;
+    }
+  };
+
+  function ensureCleanBannerV21() {
+    let el = document.getElementById("htCleanUpdateBanner");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "htCleanUpdateBanner";
+      document.body.insertBefore(el, document.body.firstChild);
+    }
+    el.innerHTML = `
+      <div class="ht-upd-top-row">
+        <div class="ht-upd-info">
+          <div class="ht-upd-title" id="htUpdTitle">يوجد تحديث جديد</div>
+          <div class="ht-upd-sub" id="htUpdSub">اضغط تنزيل التحديث للتحميل مباشرة داخل التطبيق</div>
+        </div>
+        <div class="ht-upd-actions">
+          <button type="button" class="ht-upd-btn download" id="htUpdDownloadBtn">تحديث الآن</button>
+          <button type="button" class="ht-upd-btn dismiss" id="htUpdDismissBtn">إخفاء</button>
+        </div>
+      </div>
+      <div class="ht-upd-progress-wrap" id="htUpdProgressWrap">
+        <div class="ht-upd-progress-track">
+          <div class="ht-upd-progress-fill" id="htUpdProgressFill"></div>
+        </div>
+        <div class="ht-upd-progress-text">
+          <span id="htUpdProgressStatus">جاري بدء التحميل...</span>
+          <span id="htUpdProgressPct">0%</span>
+        </div>
+      </div>
+    `;
+    const dismissBtn = el.querySelector("#htUpdDismissBtn");
+    if (dismissBtn) dismissBtn.onclick = () => el.classList.remove("show");
+    return el;
+  }
+
+  async function startInAppApkDownload(apkUrl) {
+    const targetUrl = String(apkUrl || "").trim() || FALLBACK_URL;
+    const dlBtn = document.getElementById("htUpdDownloadBtn");
+    if (dlBtn) {
+      dlBtn.disabled = true;
+      dlBtn.textContent = "جاري التحميل...";
+    }
+    window.onApkDownloadProgress(2, 0, 0, "جاري الاتصال بالخادم...");
+
+    // 1. Prefer native Android in-app downloader with real progress + auto-install
+    if (window.AndroidBridge && typeof window.AndroidBridge.downloadAndInstallApk === "function") {
+      try {
+        window.AndroidBridge.downloadAndInstallApk(targetUrl);
+        return;
+      } catch (_) {}
+    }
+
+    // 2. Fallback: JS streaming fetch with progress bar inside the app
+    try {
+      const res = await fetch(targetUrl);
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const total = Number(res.headers.get("content-length") || 0);
+      const reader = res.body ? res.body.getReader() : null;
+      if (reader && total > 0) {
+        let received = 0;
+        const chunks = [];
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          chunks.push(value);
+          received += value.length;
+          const pct = Math.round((received / total) * 100);
+          window.onApkDownloadProgress(pct, (received / 1048576).toFixed(1), (total / 1048576).toFixed(1));
+        }
+        const blob = new Blob(chunks, { type: "application/vnd.android.package-archive" });
+        const blobUrl = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = blobUrl;
+        a.download = "dr-haytham-talaat-update.apk";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        window.onApkDownloadProgress(100, (total / 1048576).toFixed(1), (total / 1048576).toFixed(1), "اكتمل التحميل! افتح الملف للتثبيت");
+        if (dlBtn) { dlBtn.disabled = false; dlBtn.textContent = "تم التحميل"; }
+        return;
+      }
+    } catch (_) {}
+
+    window.onApkDownloadProgress(0, 0, 0, "تعذر التحميل المباشر — يرجى التأكد من رابط APK في version.json");
+    if (dlBtn) {
+      dlBtn.disabled = false;
+      dlBtn.textContent = "إعادة المحاولة";
+    }
+  }
+
+  window.checkForAppUpdate = async function(isManual) {
+    if (isManual && typeof window.showToast === "function") {
+      window.showToast("جاري فحص التحديثات...");
+    }
+    try {
+      const res = await fetch(`${REMOTE_URL}?t=${Date.now()}`, { cache: "no-store" });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const data = await res.json();
+      const remoteCode = Number(data.versionCode || 0);
+      const remoteName = String(data.versionName || remoteCode || "");
+      const dlUrl = String(data.apkUrl || data.downloadUrl || "").trim();
+
+      if (remoteCode > CURRENT_CODE) {
+        const banner = ensureCleanBannerV21();
+        const t = banner.querySelector("#htUpdTitle");
+        const s = banner.querySelector("#htUpdSub");
+        const btn = banner.querySelector("#htUpdDownloadBtn");
+        if (t) t.textContent = `تحديث جديد متاح (v${remoteName})`;
+        if (s) s.textContent = data.changelog || "اضغط تحديث الآن للتحميل داخل التطبيق";
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = "تحديث الآن";
+          btn.onclick = (ev) => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            startInAppApkDownload(dlUrl);
+          };
+        }
+        banner.classList.add("show");
+        if (isManual && typeof window.showToast === "function") {
+          window.showToast(`يتوفر تحديث جديد: v${remoteName}`);
+        }
+      } else {
+        const banner = document.getElementById("htCleanUpdateBanner");
+        if (banner) banner.classList.remove("show");
+        if (isManual && typeof window.showToast === "function") {
+          window.showToast(`أنت على أحدث إصدار (v${CURRENT_NAME})`);
+        }
+      }
+    } catch (err) {
+      if (isManual && typeof window.showToast === "function") {
+        window.showToast("تعذر الاتصال بخادم التحديثات، تحقق من الإنترنت");
+      }
+    }
+  };
+
+  // Robust capture for ANY "فحص التحديث" button in the UI
+  document.addEventListener("click", (e) => {
+    const btn = e.target.closest("button, a, [role='button']");
+    if (!btn || btn.closest("#htCleanUpdateBanner")) return;
+    const txt = (btn.textContent || "").trim();
+    const id = (btn.id || "").toLowerCase();
+    if (
+      id.includes("checkupdate") ||
+      btn.hasAttribute("data-check-update") ||
+      txt.includes("فحص التحديث") ||
+      txt.includes("فحص تحديث") ||
+      txt.includes("البحث عن تحديث") ||
+      txt.includes("تحقق من التحديث")
+    ) {
+      e.preventDefault();
+      e.stopPropagation();
+      window.checkForAppUpdate(true);
+    }
+  }, true);
+
+  // Switch embedded player iframe to youtube-nocookie.com for better WebView compatibility
+  const origOpenPlayer = window.htOpenVideoPlayer;
+  window.htOpenVideoPlayer = function(title, urlOrId) {
+    if (typeof origOpenPlayer === "function") {
+      origOpenPlayer(title, urlOrId);
+      const iframe = document.getElementById("htPlayerIframe");
+      if (iframe && iframe.src && iframe.src.includes("youtube.com/embed/")) {
+        iframe.src = iframe.src.replace("www.youtube.com/embed/", "www.youtube-nocookie.com/embed/");
+      }
+    }
+  };
+
+  document.addEventListener("DOMContentLoaded", () => {
+    setTimeout(() => window.checkForAppUpdate(false), 1500);
+  });
 })();
