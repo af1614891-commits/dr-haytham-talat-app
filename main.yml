@@ -200,7 +200,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
-          name: "دكتور هيثم طلعت قاب - v${{ env.APP_VERSION_NAME }} (build ${{ env.APP_VERSION_CODE }})"
+          name: "دكتور هيثم طلعت - v${{ env.APP_VERSION_NAME }} (build ${{ env.APP_VERSION_CODE }})"
           body: |
             تحديث تلقائي من GitHub Actions.
             - رقم البناء (versionCode): `${{ env.APP_VERSION_CODE }}`

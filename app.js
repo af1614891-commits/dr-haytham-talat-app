@@ -7,6 +7,7 @@
     user: null,
     courses: [],
     videos: [],
+    books: [],
     users: [],
     tickets: [],
     appConfig: null,
@@ -216,20 +217,30 @@
   function evaluateUpdateCandidate(candidate) {
     if (!candidate) return;
     var vc = Number(candidate.versionCode || candidate.latestVersionCode || 0);
+    var currentVc = Number(state.appInfo.versionCode || 1);
     var vn = String(candidate.versionName || candidate.latestVersionName || "");
     var apkUrl = String(candidate.apkUrl || "").trim();
-    if (vc > state.appInfo.versionCode) {
-      var prevVc = state.availableUpdate ? state.availableUpdate.versionCode : 0;
-      if (vc >= prevVc) {
-        state.availableUpdate = {
-          versionCode: vc,
-          versionName: vn || ("build " + vc),
-          apkUrl: apkUrl,
-          releaseNotes: candidate.releaseNotes || "تحديث جديد يتضمن تحسينات وإصلاحات.",
-          forceUpdate: Boolean(candidate.forceUpdate)
-        };
-        renderUpdateBanner();
-      }
+    if (vc <= currentVc) {
+      state.availableUpdate = null;
+      renderUpdateBanner();
+      return;
+    }
+    var dismissedVc = Number(localStorage.getItem("dismissed_update_vc") || 0);
+    if (dismissedVc >= vc) {
+      state.availableUpdate = null;
+      renderUpdateBanner();
+      return;
+    }
+    var prevVc = state.availableUpdate ? Number(state.availableUpdate.versionCode || 0) : 0;
+    if (vc >= prevVc) {
+      state.availableUpdate = {
+        versionCode: vc,
+        versionName: vn || ("build " + vc),
+        apkUrl: apkUrl,
+        releaseNotes: candidate.releaseNotes || "تحديث جديد يتضمن تحسينات وإصلاحات.",
+        forceUpdate: Boolean(candidate.forceUpdate)
+      };
+      renderUpdateBanner();
     }
   }
 
@@ -362,6 +373,15 @@
       renderApp();
     }));
 
+    if (typeof ds.subscribeBooks === "function") {
+      unsubs.push(ds.subscribeBooks(function (list) {
+        state.books = list;
+        if (state.activeTab === "books" || (state.activeTab === "admin" && state.adminSubtab === "books")) {
+          renderApp();
+        }
+      }));
+    }
+
     unsubs.push(ds.subscribeAppUpdateConfig(function (cfg) {
       state.appConfig = cfg;
       if (cfg) evaluateUpdateCandidate(cfg);
@@ -391,7 +411,7 @@
     checkForUpdates(false);
   }
 
-  function updateSupportBadge() {
+  function updateSupportBadge() { return; 
     var badge = $("nav-support-badge");
     var count = 0;
     if (isAdmin()) {
@@ -430,7 +450,7 @@
       state.activeTab = "home";
     }
 
-    var views = ["home", "course", "saved", "support", "admin", "settings"];
+    var views = ["home", "course", "saved", "books", "admin", "settings"];
     views.forEach(function (v) { $("view-" + v).classList.add("hidden"); });
 
     var showBack = Boolean(state.selectedCourseId || state.activeTicketId);
@@ -440,13 +460,13 @@
     if (state.selectedCourseId) {
       var c = state.courses.find(function (x) { return x.id === state.selectedCourseId; });
       $("topbar-title").textContent = c ? c.title : "الدورة";
-      $("topbar-sub").textContent = "دكتور هيثم طلعت قاب";
+      $("topbar-sub").textContent = "دكتور هيثم طلعت";
       $("view-course").classList.remove("hidden");
       renderCourseDetailView();
       return;
     }
 
-    $("topbar-title").textContent = "دكتور هيثم طلعت قاب";
+    $("topbar-title").textContent = "دكتور هيثم طلعت";
     $("topbar-sub").textContent = ds.mode === "demo" ? "وضع المعاينة التجريبي" : "سلاسل ومحاضرات علمية وفكرية";
 
     if (state.activeTab === "home") {
@@ -455,9 +475,9 @@
     } else if (state.activeTab === "saved") {
       $("view-saved").classList.remove("hidden");
       renderSavedView();
-    } else if (state.activeTab === "support") {
-      $("view-support").classList.remove("hidden");
-      renderSupportView();
+    } else if (state.activeTab === "books") {
+      $("view-books").classList.remove("hidden");
+      renderBooksView();
     } else if (state.activeTab === "admin") {
       $("view-admin").classList.remove("hidden");
       renderAdminView();
@@ -534,7 +554,7 @@
     root.innerHTML =
       '<div class="hero-card">' +
         '<h2 class="hero-title">أهلاً بك، ' + escapeHtml(state.user.name) + '</h2>' +
-        '<p class="hero-dua">اللهم اغفر للأستاذ الفاضل <strong>د. هيثم طلعت</strong> وارحمه، واجعل علمه ودوراته نوراً وصدقةً جارية في ميزان حسناته.</p>' +
+        '<p class="hero-dua">مرحباً بك في تطبيق <strong>د. هيثم طلعت</strong> لمتابعة السلاسل، المحاضرات، والكتب العلمية والفكرية.</p>' +
         '<div class="hero-stats">' +
           '<div class="stat-pill"><div class="stat-num">' + totalCourses + '</div><div class="stat-label">السلاسل والدورات</div></div>' +
           '<div class="stat-pill"><div class="stat-num">' + totalVideos + '</div><div class="stat-label">المحاضرات</div></div>' +
@@ -784,7 +804,116 @@
     bindVideoCardActions(root);
   }
 
-  // ========== SUPPORT / SUPERVISION INBOX ==========
+  
+  // ========== BOOKS VIEW ==========
+  function openBookFormModal(book) {
+    var b = book || { title: "", description: "", thumbnailUrl: "", downloadUrl: "", order: (state.books || []).length + 1 };
+    openModal(
+      book ? "تعديل الكتاب" : "إضافة كتاب جديد",
+      '<form id="book-form">' +
+        '<div class="thumb-preview-box" id="bf-thumb-preview">' +
+          (b.thumbnailUrl && isSafeUrl(b.thumbnailUrl) ? '<img src="' + escapeHtml(b.thumbnailUrl) + '" alt="معاينة" />' : '<span>معاينة غلاف الكتاب (اختياري)</span>') +
+        '</div>' +
+        '<div class="form-group"><label>عنوان الكتاب</label><input id="bf-title" class="input" required value="' + escapeHtml(b.title) + '" placeholder="مثال: اسم الكتاب" /></div>' +
+        '<div class="form-group"><label>رابط تحميل الكتاب المباشر (PDF / Google Drive / ...)</label><input id="bf-url" class="input" dir="ltr" required value="' + escapeHtml(b.downloadUrl || "") + '" placeholder="https://..." /></div>' +
+        '<div class="form-group"><label>رابط صورة مصغرة للكتاب (اختياري)</label><input id="bf-thumb" class="input" dir="ltr" value="' + escapeHtml(b.thumbnailUrl || "") + '" placeholder="https://..." /></div>' +
+        '<div class="form-group"><label>وصف مختصر (اختياري)</label><textarea id="bf-desc" class="textarea" placeholder="نبذة مختصرة عن الكتاب...">' + escapeHtml(b.description || "") + '</textarea></div>' +
+        '<div class="form-group"><label>الترتيب</label><input id="bf-order" class="input" type="number" value="' + escapeHtml(b.order || 1) + '" /></div>' +
+        '<button type="submit" class="btn btn-primary btn-block">' + (book ? "حفظ التعديلات" : "إضافة الكتاب") + '</button>' +
+      '</form>',
+      function (m) {
+        m.querySelector("#bf-thumb").addEventListener("input", function () {
+          var t = m.querySelector("#bf-thumb").value.trim();
+          var box = m.querySelector("#bf-thumb-preview");
+          box.innerHTML = (t && isSafeUrl(t))
+            ? '<img src="' + escapeHtml(t) + '" alt="معاينة" onerror="this.parentNode.innerHTML='<span>تعذر تحميل الصورة</span>';" />'
+            : '<span>معاينة غلاف الكتاب (اختياري)</span>';
+        });
+        m.querySelector("#book-form").addEventListener("submit", function (e) {
+          e.preventDefault();
+          var dl = m.querySelector("#bf-url").value.trim();
+          if (!isSafeUrl(dl)) {
+            showToast("يرجى إدخال رابط تحميل صالح يبدأ بـ https:// أو http://");
+            return;
+          }
+          var payload = {
+            title: m.querySelector("#bf-title").value.trim(),
+            downloadUrl: dl,
+            thumbnailUrl: m.querySelector("#bf-thumb").value.trim(),
+            description: m.querySelector("#bf-desc").value.trim(),
+            order: Number(m.querySelector("#bf-order").value) || 1
+          };
+          if (book && book.id) payload.id = book.id;
+          ds.saveBook(payload).then(function () {
+            closeModal();
+            showToast(book ? "تم تحديث الكتاب" : "تمت إضافة الكتاب");
+          }).catch(function (err) { showToast(err.message); });
+        });
+      }
+    );
+  }
+
+  function renderBooksView() {
+    var root = $("view-books");
+    var list = (state.books || []).slice().sort(function (a, b) {
+      return (Number(a.order) || 999) - (Number(b.order) || 999);
+    });
+    root.innerHTML =
+      '<div class="section-header">' +
+        '<h2 class="section-title">كتب د. هيثم طلعت (' + list.length + ')</h2>' +
+        (isAdmin() ? '<button id="btn-books-add" type="button" class="btn btn-primary btn-sm">+ إضافة كتاب</button>' : '') +
+      '</div>' +
+      (list.length === 0
+        ? '<div class="empty-state">لم تتم إضافة كتب بعد.</div>'
+        : '<div class="courses-grid">' + list.map(function (b) {
+            var thumb = (b.thumbnailUrl && isSafeUrl(b.thumbnailUrl)) ? b.thumbnailUrl : "";
+            return '<div class="course-card" data-book-id="' + escapeHtml(b.id) + '">' +
+              '<div class="course-cover">' +
+                (thumb
+                  ? '<img src="' + escapeHtml(thumb) + '" alt="' + escapeHtml(b.title) + '" onerror="this.style.display='none';this.nextElementSibling.classList.remove('hidden');" />' +
+                    '<div class="course-cover-fallback hidden"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg><span style="font-size:0.8rem;font-weight:700;">' + escapeHtml(b.title) + '</span></div>'
+                  : '<div class="course-cover-fallback"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg><span style="font-size:0.8rem;font-weight:700;">' + escapeHtml(b.title) + '</span></div>') +
+              '</div>' +
+              '<div class="course-body">' +
+                '<h3 class="course-title">' + escapeHtml(b.title) + '</h3>' +
+                (b.description ? '<p class="course-desc">' + escapeHtml(b.description) + '</p>' : '') +
+                '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">' +
+                  '<button type="button" class="btn btn-primary btn-sm" style="flex:1;" data-dl-book="' + escapeHtml(b.downloadUrl) + '">تحميل الكتاب</button>' +
+                  (isAdmin()
+                    ? '<button type="button" class="btn btn-secondary btn-sm" data-edit-book="' + escapeHtml(b.id) + '">تعديل</button>' +
+                      '<button type="button" class="btn btn-danger btn-sm" data-del-book="' + escapeHtml(b.id) + '">حذف</button>'
+                    : '') +
+                '</div>' +
+              '</div>' +
+            '</div>';
+          }).join("") + '</div>');
+
+    var addBtn = root.querySelector("#btn-books-add");
+    if (addBtn) addBtn.addEventListener("click", function () { openBookFormModal(null); });
+    root.querySelectorAll("[data-dl-book]").forEach(function (el) {
+      el.addEventListener("click", function (e) {
+        e.stopPropagation();
+        openExternalVideo(el.getAttribute("data-dl-book"));
+      });
+    });
+    root.querySelectorAll("[data-edit-book]").forEach(function (el) {
+      el.addEventListener("click", function (e) {
+        e.stopPropagation();
+        var bk = state.books.find(function (x) { return x.id === el.getAttribute("data-edit-book"); });
+        if (bk) openBookFormModal(bk);
+      });
+    });
+    root.querySelectorAll("[data-del-book]").forEach(function (el) {
+      el.addEventListener("click", function (e) {
+        e.stopPropagation();
+        if (confirm("هل تريد حذف هذا الكتاب؟")) {
+          ds.deleteBook(el.getAttribute("data-del-book")).then(function () { showToast("تم حذف الكتاب"); });
+        }
+      });
+    });
+  }
+
+// ========== SUPPORT / SUPERVISION INBOX ==========
   function openTicketChat(ticketId) {
     state.activeTicketId = ticketId;
     state.activeTicketMessages = [];
@@ -1183,7 +1312,7 @@
     root.innerHTML =
       '<div class="section-header">' +
         '<h2 class="section-title">لوحة الأدمن</h2>' +
-        '<button id="adm-open-inbox" type="button" class="btn btn-gold btn-sm">صندوق الإشراف' + (unreadTickets ? ' (' + unreadTickets + ')' : '') + '</button>' +
+        '<button id="adm-open-books" type="button" class="btn btn-gold btn-sm">إدارة الكتب</button>' +
       '</div>' +
       '<div class="subtabs">' +
         '<button type="button" class="subtab ' + (state.adminSubtab === "courses" ? "active" : "") + '" data-at="courses">السلاسل والدورات</button>' +
@@ -1193,10 +1322,7 @@
       '</div>' +
       bodyHtml;
 
-    root.querySelector("#adm-open-inbox").addEventListener("click", function () {
-      state.supportMode = "inbox";
-      switchTab("support");
-    });
+    var ob = root.querySelector("#adm-open-books"); if (ob) ob.addEventListener("click", function () { switchTab("books"); });
     root.querySelectorAll("[data-at]").forEach(function (b) {
       b.addEventListener("click", function () { state.adminSubtab = b.getAttribute("data-at"); renderAdminView(); });
     });
@@ -1307,7 +1433,7 @@
         '</div>' +
       '</div>' +
       '<div class="hero-card" style="text-align:center;">' +
-        '<div class="memorial-pill" style="margin-top:0;margin-bottom:8px;">إهداء ودعاء</div>' +
+        '<div class="memorial-pill" style="margin-top:0;margin-bottom:8px;">عن التطبيق</div>' +
         '<h3 style="margin:0 0 6px;font-size:1.05rem;">د. هيثم طلعت</h3>' +
         '<p class="hero-dua">منصة لمتابعة سلاسل، مناظرات، ومحاضرات د. هيثم طلعت وحفظ تقدمك وملاحظاتك.</p>' +
         '<div style="margin-top:10px;font-size:0.74rem;color:var(--text-subtle);">وضع التشغيل: ' + (ds.mode === "demo" ? "معاينة تجريبية محلية" : "متصل بسحابة Firebase") + '</div>' +
@@ -1326,14 +1452,14 @@
       checkForUpdates(true);
     });
     root.querySelector("#btn-settings-share").addEventListener("click", function () {
-      var shareText = "تطبيق مكتبة محاضرات ودورات د. هيثم طلعت (صدقة جارية وعلم يُنتفع به).";
+      var shareText = "تطبيق دكتور هيثم طلعت (د. هيثم طلعت) — سلاسل ومحاضرات وكتب علمية وفكرية.";
       if (state.appConfig && state.appConfig.apkUrl) {
         shareText += "\nرابط التحميل: " + state.appConfig.apkUrl;
       }
       if (window.AndroidBridge && typeof window.AndroidBridge.shareText === "function") {
-        window.AndroidBridge.shareText("دكتور هيثم طلعت قاب", shareText);
+        window.AndroidBridge.shareText("دكتور هيثم طلعت", shareText);
       } else if (navigator.share) {
-        navigator.share({ title: "دكتور هيثم طلعت قاب", text: shareText }).catch(function () {});
+        navigator.share({ title: "دكتور هيثم طلعت", text: shareText }).catch(function () {});
       } else {
         showToast("تم تجهيز نص المشاركة");
       }

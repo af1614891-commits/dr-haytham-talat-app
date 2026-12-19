@@ -120,11 +120,23 @@
           updatedAt: now
         }
       ],
+      books: [
+        {
+          id: "b_demo_1",
+          title: "كتاب تجريبي لـ د. هيثم طلعت",
+          description: "مثال لكتاب — يمكنك تعديله أو حذفه وإضافة كتب د. هيثم طلعت من لوحة الأدمن مع صورة مصغرة ورابط تحميل مباشر.",
+          thumbnailUrl: "",
+          downloadUrl: "https://drive.google.com/",
+          order: 1,
+          createdAt: now,
+          updatedAt: now
+        }
+      ],
       courses: [
         {
           id: "c_demo_1",
           title: "دورة تجريبية — المحاضرات التأسيسية",
-          description: "هذا محتوى تجريبي لمعاينة شكل السلاسل والدورات. يمكنك تعديله أو حذفه وإضافة السلاسل والدورات الحقيقية لـ د. هيثم طلعت رحمه الله من لوحة الأدمن.",
+          description: "هذا محتوى تجريبي لمعاينة شكل السلاسل والدورات. يمكنك تعديله أو حذفه وإضافة السلاسل والدورات الحقيقية لـ د. هيثم طلعت حفظه الله من لوحة الأدمن.",
           category: "عام",
           coverUrl: "",
           order: 1,
@@ -213,7 +225,7 @@
         latestVersionCode: 1,
         latestVersionName: "1.0.0",
         apkUrl: "",
-        releaseNotes: "الإصدار الأول من دكتور هيثم طلعت قاب.",
+        releaseNotes: "الإصدار الأول من دكتور هيثم طلعت.",
         forceUpdate: false,
         githubVersionJsonUrl: (window.APP_CONFIG && window.APP_CONFIG.defaultUpdateJsonUrl) || "",
         updatedAt: now
@@ -234,6 +246,7 @@
       auth: [],
       courses: [],
       videos: [],
+      books: [],
       users: [],
       tickets: [],
       messages: {},
@@ -270,6 +283,13 @@
         return (Number(a.order) || 999) - (Number(b.order) || 999);
       });
       emit(listeners.courses, sorted);
+    }
+
+    function emitBooks() {
+      var sorted = (state.books || []).slice().sort(function (a, b) {
+        return (Number(a.order) || 999) - (Number(b.order) || 999);
+      });
+      emit(listeners.books, sorted);
     }
 
     function emitVideos() {
@@ -453,6 +473,41 @@
         state.videos = state.videos.filter(function (v) { return v.id !== videoId; });
         persist();
         emitVideos();
+        return Promise.resolve();
+      },
+
+      subscribeBooks: function (cb) {
+        listeners.books.push(cb);
+        emitBooks();
+        return function () {
+          listeners.books = listeners.books.filter(function (f) { return f !== cb; });
+        };
+      },
+
+      saveBook: function (book) {
+        var now = nowIso();
+        if (!state.books) state.books = [];
+        if (book.id) {
+          var idx = state.books.findIndex(function (b) { return b.id === book.id; });
+          if (idx >= 0) {
+            state.books[idx] = Object.assign({}, state.books[idx], book, { updatedAt: now });
+          }
+        } else {
+          state.books.push(Object.assign({}, book, {
+            id: makeId("b"),
+            createdAt: now,
+            updatedAt: now
+          }));
+        }
+        persist();
+        emitBooks();
+        return Promise.resolve();
+      },
+
+      deleteBook: function (bookId) {
+        state.books = (state.books || []).filter(function (b) { return b.id !== bookId; });
+        persist();
+        emitBooks();
         return Promise.resolve();
       },
 
@@ -788,6 +843,36 @@
 
       deleteVideo: function (videoId) {
         return db.collection("videos").doc(videoId).delete();
+      },
+
+      subscribeBooks: function (cb) {
+        return db.collection("books").onSnapshot(function (snap) {
+          var arr = snap.docs.map(function (d) {
+            return Object.assign({ id: d.id }, d.data());
+          }).sort(function (a, b) {
+            return (Number(a.order) || 999) - (Number(b.order) || 999);
+          });
+          cb(arr);
+        }, function (err) {
+          console.error("books error", err);
+          cb([]);
+        });
+      },
+
+      saveBook: function (book) {
+        var now = nowIso();
+        var data = Object.assign({}, book, { updatedAt: now });
+        var id = data.id;
+        delete data.id;
+        if (id) {
+          return db.collection("books").doc(id).set(data, { merge: true });
+        }
+        data.createdAt = now;
+        return db.collection("books").add(data);
+      },
+
+      deleteBook: function (bookId) {
+        return db.collection("books").doc(bookId).delete();
       },
 
       subscribeUsers: function (cb) {
