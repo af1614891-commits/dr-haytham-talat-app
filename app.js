@@ -788,10 +788,11 @@
   function openTicketChat(ticketId) {
     state.activeTicketId = ticketId;
     state.activeTicketMessages = [];
+    state.activeTab = "support";
     if (msgUnsub) { try { msgUnsub(); } catch (e) {} msgUnsub = null; }
-    ds.markTicketRead(ticketId, isAdmin() && state.supportMode === "inbox");
+    try { ds.markTicketRead(ticketId, isAdmin() && state.supportMode === "inbox"); } catch (e) {}
     msgUnsub = ds.subscribeTicketMessages(ticketId, function (msgs) {
-      state.activeTicketMessages = msgs;
+      state.activeTicketMessages = Array.isArray(msgs) ? msgs : [];
       renderSupportView();
       setTimeout(function () {
         var box = document.getElementById("chat-scroll-box");
@@ -894,9 +895,12 @@
           var submitBtn = m.querySelector("button[type='submit']");
           if (submitBtn) submitBtn.disabled = true;
           ds.createTicket(state.user, finalSubject, finalBody, modalAttachments).then(function (tid) {
+            modalAttachments = [];
+            if (mPdf) { try { mPdf.value = ""; } catch (e) {} }
+            if (mImg) { try { mImg.value = ""; } catch (e) {} }
             closeModal();
             showToast("تم إرسال رسالتك للإشراف");
-            openTicketChat(tid);
+            if (tid) openTicketChat(tid);
           }).catch(function (err) {
             if (submitBtn) submitBtn.disabled = false;
             showToast(err.message);
@@ -957,8 +961,13 @@
               '</div>';
             }).join("") +
           '</div>' +
-          '<form id="chat-reply-form" class="chat-composer">' +
-            '<textarea id="chat-reply-input" class="textarea" placeholder="' + (adminReplying ? "اكتب رد الإشراف هنا..." : "اكتب ردك هنا...") + '" required></textarea>' +
+          '<div id="chat-att-preview" style="font-size:0.8rem;color:var(--gold);margin:6px 0;"></div>' +
+          '<form id="chat-reply-form" class="chat-composer" style="flex-wrap:wrap;">' +
+            '<button type="button" id="btnChatPickImg" class="btn btn-secondary btn-sm" style="height:44px;">🖼️ صورة</button>' +
+            '<input type="file" id="chatImgInput" accept="image/*" style="position:fixed;left:-9999px;opacity:0;width:1px;height:1px;" />' +
+            '<button type="button" id="btnChatPickPdf" class="btn btn-secondary btn-sm" style="height:44px;">📄 PDF</button>' +
+            '<input type="file" id="chatPdfInput" accept="application/pdf,.pdf" style="position:fixed;left:-9999px;opacity:0;width:1px;height:1px;" />' +
+            '<textarea id="chat-reply-input" class="textarea" style="flex:1;min-width:160px;" placeholder="' + (adminReplying ? "اكتب رد الإشراف هنا..." : "اكتب ردك هنا...") + '"></textarea>' +
             '<button type="submit" class="btn btn-primary" style="height:44px;">إرسال</button>' +
           '</form>' +
         '</div>';
@@ -972,13 +981,58 @@
           });
         });
       }
+      var chatAtts = [];
+      var cPrev = root.querySelector("#chat-att-preview");
+      var cImg = root.querySelector("#chatImgInput");
+      var cPdf = root.querySelector("#chatPdfInput");
+      var bImg = root.querySelector("#btnChatPickImg");
+      var bPdf = root.querySelector("#btnChatPickPdf");
+      function renderChatAtts() {
+        if (!cPrev) return;
+        if (!chatAtts.length) { cPrev.innerHTML = ""; return; }
+        cPrev.innerHTML = chatAtts.map(function (a, idx) {
+          return '<span style="display:inline-flex;align-items:center;gap:6px;background:var(--surface-2);padding:4px 8px;border-radius:8px;margin-left:6px;">' +
+            (a.kind === "pdf" ? "📄 " : "🖼️ ") + escapeHtml(a.name) +
+            ' <button type="button" data-rm-catt="' + idx + '" style="background:none;border:none;color:var(--danger);cursor:pointer;">✕</button></span>';
+        }).join("");
+        cPrev.querySelectorAll("[data-rm-catt]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            chatAtts.splice(Number(btn.getAttribute("data-rm-catt")), 1);
+            renderChatAtts();
+          });
+        });
+      }
+      function bindChatPicker(inp, kind) {
+        if (!inp) return;
+        inp.addEventListener("change", async function (ev) {
+          var f = ev.target.files && ev.target.files[0];
+          if (!f) return;
+          if (cPrev) cPrev.textContent = "جاري تجهيز " + f.name + "...";
+          try {
+            var up = await window.handleSupervisionFileUpload(f, kind);
+            if (up) { chatAtts.push(up); renderChatAtts(); showToast("تم إرفاق الملف"); }
+          } catch (err) { showToast(err.message || "تعذر إرفاق الملف"); }
+          ev.target.value = "";
+        });
+      }
+      if (bImg && cImg) bImg.addEventListener("click", function () { try { cImg.value = ""; } catch (e) {} cImg.click(); });
+      if (bPdf && cPdf) bPdf.addEventListener("click", function () { try { cPdf.value = ""; } catch (e) {} cPdf.click(); });
+      bindChatPicker(cImg, "image");
+      bindChatPicker(cPdf, "pdf");
+
       root.querySelector("#chat-reply-form").addEventListener("submit", function (e) {
         e.preventDefault();
         var input = root.querySelector("#chat-reply-input");
         var txt = input.value.trim();
-        if (!txt) return;
+        if (!txt && !chatAtts.length) return;
+        var attsToSend = chatAtts.slice();
         input.value = "";
-        ds.sendTicketMessage(ticket.id, state.user, txt, adminReplying).catch(function (err) {
+        chatAtts = [];
+        renderChatAtts();
+        var sendPromise = (typeof ds.sendTicketMessageWithAttachments === "function")
+          ? ds.sendTicketMessageWithAttachments(ticket.id, state.user, txt || (attsToSend[0].kind === "pdf" ? "ملف PDF" : "صورة"), adminReplying, attsToSend)
+          : ds.sendTicketMessage(ticket.id, state.user, txt || (attsToSend[0].kind === "pdf" ? "ملف PDF" : "صورة"), adminReplying);
+        sendPromise.catch(function (err) {
           showToast(err.message);
         });
       });
@@ -1025,7 +1079,7 @@
                 '<div class="ticket-subject">' + (isUnread ? "● " : "") + escapeHtml(t.subject) + '</div>' +
                 '<span class="status-badge status-' + escapeHtml(t.status) + '">' + statusLabel(t.status) + '</span>' +
               '</div>' +
-              '<div class="ticket-preview">' + escapeHtml(t.lastMessage || "") + '</div>' +
+              '<div class="ticket-preview">' + escapeHtml(t.lastMessage || "") + (Array.isArray(t.attachments) && t.attachments.length ? ' • ' + t.attachments.length + ' مرفق' : '') + '</div>' +
               '<div class="ticket-meta">' +
                 '<span>' + escapeHtml(t.userName) + ' (' + escapeHtml(t.userEmail) + ')</span>' +
                 '<span>' + escapeHtml(formatDate(t.updatedAt)) + '</span>' +

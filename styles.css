@@ -1139,3 +1139,23 @@ body.light-theme .stat-pill {
 .supervision-attachments-bar .btn-upload-img {
   background: #1f5c8a;
 }
+
+/* Supervision attachments & repeat send reliability */
+.att-box img {
+  width: 100%;
+  max-width: 260px;
+  min-height: 120px;
+  object-fit: cover;
+  border-radius: 10px;
+  display: block;
+}
+.supervision-attachment-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  margin-top: 6px;
+}
