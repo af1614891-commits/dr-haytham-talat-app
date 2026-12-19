@@ -1,212 +1,466 @@
-name: Build & Release Android APK
+package com.drahmedyahya.academy;
 
-on:
-  push:
-    branches: [ main, master ]
-  workflow_dispatch:
-    inputs:
-      version_name_override:
-        description: 'تغيير رقم الإصدار (مثال: 1.0.1) — اتركه فارغاً للاستخدام من version.json'
-        required: false
-        type: string
-      generate_keystore:
-        description: 'توليد مفتاح توقيع دائم جديد وتحميله كملف احتياطي (مرة واحدة فقط)'
-        required: false
-        type: boolean
-        default: false
+import android.annotation.SuppressLint;
+import android.content.ActivityNotFoundException;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.Settings;
+import android.view.View;
+import android.view.Window;
+import android.webkit.ConsoleMessage;
+import android.webkit.JavascriptInterface;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Toast;
 
-permissions:
-  contents: write
+import androidx.activity.OnBackPressedCallback;
+import androidx.annotation.Nullable;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.FileProvider;
+import androidx.core.view.WindowInsetsControllerCompat;
+import androidx.webkit.WebViewAssetLoader;
 
-jobs:
-  build:
-    runs-on: ubuntu-latest
+import org.json.JSONObject;
 
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+import java.io.BufferedInputStream;
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
-      - name: Optional - Generate permanent signing keystore
-        if: ${{ github.event.inputs.generate_keystore == 'true' }}
-        run: |
-          PASS="DrAhmedYahya_$(openssl rand -hex 6)"
-          keytool -genkeypair -v \
-            -keystore dr-ahmed-yahya.keystore \
-            -alias drahmedkey \
-            -keyalg RSA -keysize 2048 -validity 10000 \
-            -storepass "$PASS" -keypass "$PASS" \
-            -dname "CN=Dr Ahmed Yahya Academy, O=Sadaka Jariya, C=EG"
-          base64 -w 0 dr-ahmed-yahya.keystore > keystore_base64.txt
-          cat > KEYSTORE_CREDENTIALS_INFO.txt << EOF
-          احفظ هذه القيم داخل GitHub -> Settings -> Secrets and variables -> Actions -> New repository secret:
+public class MainActivity extends AppCompatActivity {
 
-          1) KEYSTORE_BASE64 : (انسخ المحتوى من ملف keystore_base64.txt)
-          2) KEYSTORE_PASSWORD : $PASS
-          3) KEY_ALIAS : drahmedkey
-          4) KEY_PASSWORD : $PASS
+    private static final String ASSET_ORIGIN = "https://appassets.androidplatform.net";
+    private static final String START_URL = ASSET_ORIGIN + "/assets/index.html";
 
-          مهم: احتفظ بهذه القيم في مكان آمن ولا تشاركها علناً. بعد إضافتها، أي تحديث جديد سيُوقّع بنفس المفتاح ويتحدث فوق التطبيق مباشرة بدون حذف!
-          EOF
+    private WebView webView;
+    private WebViewAssetLoader assetLoader;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private final ExecutorService executor = Executors.newCachedThreadPool();
 
-      - name: Upload generated keystore backup (only when requested)
-        if: ${{ github.event.inputs.generate_keystore == 'true' }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: permanent-keystore-backup
-          path: |
-            dr-ahmed-yahya.keystore
-            keystore_base64.txt
-            KEYSTORE_CREDENTIALS_INFO.txt
-          retention-days: 3
+    private String pendingApkUrl = null;
+    private String pendingApkVersion = null;
+    private boolean waitingForInstallPermission = false;
+    private File readyApkFile = null;
 
-      - name: Organize flat files into Android Gradle structure
-        run: |
-          mkdir -p app/src/main/java/com/drahmedyahya/academy
-          mkdir -p app/src/main/res/values
-          mkdir -p app/src/main/res/xml
-          mkdir -p app/src/main/res/mipmap-mdpi
-          mkdir -p app/src/main/res/mipmap-hdpi
-          mkdir -p app/src/main/res/mipmap-xhdpi
-          mkdir -p app/src/main/res/mipmap-xxhdpi
-          mkdir -p app/src/main/res/mipmap-xxxhdpi
-          mkdir -p app/src/main/assets
+    @SuppressLint({"SetJavaScriptEnabled", "JavascriptInterface"})
+    @Override
+    protected void onCreate(@Nullable Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
 
-          cp -f root-build.gradle build.gradle
-          cp -f app-build.gradle app/build.gradle
-          cp -f proguard-rules.pro app/proguard-rules.pro
-          cp -f AndroidManifest.xml app/src/main/AndroidManifest.xml
-          cp -f MainActivity.java app/src/main/java/com/drahmedyahya/academy/MainActivity.java
+        applyBarColors(true);
 
-          cp -f colors.xml app/src/main/res/values/colors.xml
-          cp -f strings.xml app/src/main/res/values/strings.xml
-          cp -f styles.xml app/src/main/res/values/styles.xml
-          cp -f file_paths.xml app/src/main/res/xml/file_paths.xml
+        webView = new WebView(this);
+        webView.setBackgroundColor(Color.parseColor("#0B1117"));
+        setContentView(webView);
 
-          cp -f ic_launcher_mdpi.png app/src/main/res/mipmap-mdpi/ic_launcher.png
-          cp -f ic_launcher_hdpi.png app/src/main/res/mipmap-hdpi/ic_launcher.png
-          cp -f ic_launcher_xhdpi.png app/src/main/res/mipmap-xhdpi/ic_launcher.png
-          cp -f ic_launcher_xxhdpi.png app/src/main/res/mipmap-xxhdpi/ic_launcher.png
-          cp -f ic_launcher_xxxhdpi.png app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+        assetLoader = new WebViewAssetLoader.Builder()
+                .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
+                .build();
 
-          cp -f index.html app/src/main/assets/index.html
-          cp -f styles.css app/src/main/assets/styles.css
-          cp -f firebase-config.js app/src/main/assets/firebase-config.js
-          cp -f firebase-service.js app/src/main/assets/firebase-service.js
-          cp -f app.js app/src/main/assets/app.js
+        WebSettings settings = webView.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setDatabaseEnabled(true);
+        settings.setCacheMode(WebSettings.LOAD_DEFAULT);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(true);
+        settings.setLoadWithOverviewMode(true);
+        settings.setUseWideViewPort(true);
+        settings.setMediaPlaybackRequiresUserGesture(false);
+        settings.setTextZoom(100);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            settings.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
+        }
 
-      - name: Setup signing keystore (for seamless in-place updates)
-        env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-        run: |
-          if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "$KEYSTORE_BASE64" | base64 -d > app/release.keystore
-            echo "USE_RELEASE=true" >> "$GITHUB_ENV"
-            echo "Using permanent signing keystore from GitHub Secrets."
-          else
-            echo "USE_RELEASE=false" >> "$GITHUB_ENV"
-            echo "::warning::KEYSTORE_BASE64 secret not set. Building debug APK (signature changes between runs; add secrets once for seamless in-place updates)."
-            echo "### تنبيه التوقيع" >> "$GITHUB_STEP_SUMMARY"
-            echo "لتفعيل التحديث المباشر فوق النسخة المثبتة بدون حذف التطبيق، أضف \`KEYSTORE_BASE64\` و \`KEYSTORE_PASSWORD\` و \`KEY_ALIAS\` و \`KEY_PASSWORD\` في GitHub Secrets مرة واحدة فقط (أو شغّل الـ workflow بخيار \`generate_keystore\`)." >> "$GITHUB_STEP_SUMMARY"
-          fi
+        webView.addJavascriptInterface(new AndroidBridge(), "AndroidBridge");
 
-      - name: Resolve Version Code & Name
-        run: |
-          python3 - << 'PY'
-          import json, os
-          with open('version.json', 'r', encoding='utf-8') as f:
-              data = json.load(f)
-          json_vc = int(data.get('versionCode', 1))
-          run_num = int(os.environ.get('GITHUB_RUN_NUMBER', '1'))
-          final_vc = max(json_vc, run_num)
-          override = (os.environ.get('VER_OVERRIDE') or '').strip()
-          final_vn = override if override else str(data.get('versionName', '1.0.0'))
-          repo = os.environ.get('GITHUB_REPOSITORY', '')
-          apk_url = f"https://github.com/{repo}/releases/download/latest/dr-ahmed-yahya-latest.apk" if repo else data.get('apkUrl', '')
-          out = {
-              "versionCode": final_vc,
-              "versionName": final_vn,
-              "apkUrl": apk_url,
-              "releaseNotes": data.get('releaseNotes', 'تحديث جديد للتطبيق.'),
-              "forceUpdate": bool(data.get('forceUpdate', False))
-          }
-          with open('release-version.json', 'w', encoding='utf-8') as f:
-              json.dump(out, f, ensure_ascii=False, indent=2)
-          with open(os.environ['GITHUB_ENV'], 'a') as env:
-              env.write(f"APP_VERSION_CODE={final_vc}\n")
-              env.write(f"APP_VERSION_NAME={final_vn}\n")
-          print(f"Resolved versionCode={final_vc}, versionName={final_vn}")
-          PY
-        env:
-          VER_OVERRIDE: ${{ github.event.inputs.version_name_override }}
+        webView.setWebViewClient(new WebViewClient() {
+            @Nullable
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                return assetLoader.shouldInterceptRequest(request.getUrl());
+            }
 
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: 'temurin'
-          java-version: '17'
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                String url = request.getUrl().toString();
+                if (url.startsWith(ASSET_ORIGIN + "/")) {
+                    return false;
+                }
+                openUrlExternally(url);
+                return true;
+            }
+        });
 
-      - name: Set up Android SDK
-        run: |
-          SDK_DIR="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
-          SDKMANAGER="$SDK_DIR/cmdline-tools/latest/bin/sdkmanager"
-          echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_ROOT=$SDK_DIR" >> "$GITHUB_ENV"
-          echo "$SDK_DIR/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
-          echo "$SDK_DIR/platform-tools" >> "$GITHUB_PATH"
-          if [ ! -x "$SDKMANAGER" ]; then
-            SDKMANAGER="$(find "$SDK_DIR/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -n 1)"
-          fi
-          set +o pipefail
-          yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" --licenses > /dev/null || true
-          MISSING=()
-          [ -d "$SDK_DIR/platform-tools" ] || MISSING+=("platform-tools")
-          [ -d "$SDK_DIR/platforms/android-34" ] || MISSING+=("platforms;android-34")
-          [ -d "$SDK_DIR/build-tools/34.0.0" ] || MISSING+=("build-tools;34.0.0")
-          if [ ${#MISSING[@]} -gt 0 ]; then
-            echo "Installing missing SDK packages: ${MISSING[*]}"
-            yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" "${MISSING[@]}"
-          fi
+        webView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onConsoleMessage(ConsoleMessage cm) {
+                return super.onConsoleMessage(cm);
+            }
+        });
 
-      - name: Set up Gradle 8.7
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.7'
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                webView.evaluateJavascript(
+                        "(function(){ return (window.__handleBackButton && window.__handleBackButton()) ? 'handled' : 'exit'; })()",
+                        value -> {
+                            if (value != null && value.contains("handled")) {
+                                return;
+                            }
+                            if (webView.canGoBack()) {
+                                webView.goBack();
+                            } else {
+                                finish();
+                            }
+                        }
+                );
+            }
+        });
 
-      - name: Build APK
-        env:
-          SIGNING_STORE_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
-          SIGNING_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          SIGNING_KEY_PASS: ${{ secrets.KEY_PASSWORD }}
-        run: |
-          if [ "$USE_RELEASE" = "true" ]; then
-            gradle assembleRelease -PappVersionCode="$APP_VERSION_CODE" -PappVersionName="$APP_VERSION_NAME" --no-daemon --stacktrace
-            cp -f app/build/outputs/apk/release/app-release.apk dr-ahmed-yahya-latest.apk
-          else
-            gradle assembleDebug -PappVersionCode="$APP_VERSION_CODE" -PappVersionName="$APP_VERSION_NAME" --no-daemon --stacktrace
-            cp -f app/build/outputs/apk/debug/app-debug.apk dr-ahmed-yahya-latest.apk
-          fi
-          ls -lh dr-ahmed-yahya-latest.apk
+        webView.loadUrl(START_URL);
+    }
 
-      - name: Upload APK Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: dr-ahmed-yahya-apk
-          path: |
-            dr-ahmed-yahya-latest.apk
-            release-version.json
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (waitingForInstallPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            if (getPackageManager().canRequestPackageInstalls()) {
+                waitingForInstallPermission = false;
+                if (readyApkFile != null && readyApkFile.exists()) {
+                    launchApkInstaller(readyApkFile);
+                } else if (pendingApkUrl != null) {
+                    String url = pendingApkUrl;
+                    String ver = pendingApkVersion != null ? pendingApkVersion : "";
+                    pendingApkUrl = null;
+                    pendingApkVersion = null;
+                    startApkDownload(url, ver);
+                }
+            }
+        }
+    }
 
-      - name: Publish Latest GitHub Release (for auto-updater)
-        if: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' }}
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: latest
-          name: "مكتبة د. أحمد يحيى إسماعيل - v${{ env.APP_VERSION_NAME }} (build ${{ env.APP_VERSION_CODE }})"
-          body: |
-            تحديث تلقائي من GitHub Actions.
-            - رقم البناء (versionCode): `${{ env.APP_VERSION_CODE }}`
-            - رقم الإصدار (versionName): `${{ env.APP_VERSION_NAME }}`
-          prerelease: false
-          make_latest: "true"
-          files: |
-            dr-ahmed-yahya-latest.apk
-            release-version.json
+    @Override
+    protected void onDestroy() {
+        executor.shutdownNow();
+        if (webView != null) {
+            webView.destroy();
+        }
+        super.onDestroy();
+    }
+
+    private void applyBarColors(boolean isDark) {
+        Window window = getWindow();
+        int bgColor = Color.parseColor(isDark ? "#0B1117" : "#F8FAFC");
+        window.setStatusBarColor(bgColor);
+        window.setNavigationBarColor(bgColor);
+        View decor = window.getDecorView();
+        WindowInsetsControllerCompat controller = new WindowInsetsControllerCompat(window, decor);
+        controller.setAppearanceLightStatusBars(!isDark);
+        controller.setAppearanceLightNavigationBars(!isDark);
+    }
+
+    private void openUrlExternally(String url) {
+        if (url == null || url.trim().isEmpty()) return;
+        String cleanUrl = url.trim();
+        if (!(cleanUrl.startsWith("https://") || cleanUrl.startsWith("http://")
+                || cleanUrl.startsWith("tg://") || cleanUrl.startsWith("vnd.youtube:")
+                || cleanUrl.startsWith("mailto:"))) {
+            showToast("الرابط غير صالح");
+            return;
+        }
+        try {
+            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(cleanUrl));
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(intent);
+        } catch (ActivityNotFoundException e) {
+            showToast("لا يوجد تطبيق مناسب لفتح هذا الرابط");
+        } catch (Exception e) {
+            showToast("تعذر فتح الرابط");
+        }
+    }
+
+    private void showToast(String msg) {
+        mainHandler.post(() -> Toast.makeText(MainActivity.this, msg, Toast.LENGTH_SHORT).show());
+    }
+
+    private void emitUpdateProgress(int percent, String status, String message) {
+        try {
+            JSONObject obj = new JSONObject();
+            obj.put("percent", percent);
+            obj.put("status", status);
+            obj.put("message", message);
+            String js = "window.__onUpdateProgress && window.__onUpdateProgress(" + obj.toString() + ");";
+            mainHandler.post(() -> webView.evaluateJavascript(js, null));
+        } catch (Exception ignored) {
+        }
+    }
+
+    private HttpURLConnection openFollowingRedirects(String rawUrl) throws Exception {
+        String current = rawUrl;
+        for (int i = 0; i < 8; i++) {
+            URL u = new URL(current);
+            HttpURLConnection conn = (HttpURLConnection) u.openConnection();
+            conn.setInstanceFollowRedirects(false);
+            conn.setConnectTimeout(15000);
+            conn.setReadTimeout(30000);
+            conn.setRequestProperty("User-Agent", "DrAhmedYahyaAcademy-AndroidUpdater");
+            conn.connect();
+            int code = conn.getResponseCode();
+            if (code == HttpURLConnection.HTTP_MOVED_TEMP
+                    || code == HttpURLConnection.HTTP_MOVED_PERM
+                    || code == HttpURLConnection.HTTP_SEE_OTHER
+                    || code == 307 || code == 308) {
+                String loc = conn.getHeaderField("Location");
+                conn.disconnect();
+                if (loc == null || loc.isEmpty()) {
+                    throw new Exception("Redirect without Location header");
+                }
+                current = new URL(u, loc).toString();
+                continue;
+            }
+            return conn;
+        }
+        throw new Exception("Too many redirects");
+    }
+
+    private void startApkDownload(String apkUrl, String versionName) {
+        executor.execute(() -> {
+            HttpURLConnection conn = null;
+            try {
+                emitUpdateProgress(0, "downloading", "جاري الاتصال بخادم التحديث...");
+                conn = openFollowingRedirects(apkUrl);
+                int code = conn.getResponseCode();
+                if (code < 200 || code >= 300) {
+                    emitUpdateProgress(0, "error", "تعذر تنزيل التحديث (رمز الاستجابة: " + code + ")");
+                    return;
+                }
+
+                long total = conn.getContentLengthLong();
+                File dir = new File(getCacheDir(), "updates");
+                if (!dir.exists()) {
+                    dir.mkdirs();
+                }
+                File outFile = new File(dir, "update.apk");
+                if (outFile.exists()) {
+                    outFile.delete();
+                }
+
+                try (InputStream in = new BufferedInputStream(conn.getInputStream());
+                     FileOutputStream out = new FileOutputStream(outFile)) {
+                    byte[] buf = new byte[16384];
+                    int read;
+                    long downloaded = 0;
+                    int lastPercent = -1;
+                    while ((read = in.read(buf)) != -1) {
+                        out.write(buf, 0, read);
+                        downloaded += read;
+                        if (total > 0) {
+                            int pct = (int) Math.min(99, (downloaded * 100L) / total);
+                            if (pct != lastPercent) {
+                                lastPercent = pct;
+                                emitUpdateProgress(pct, "downloading", "جاري تحميل التحديث... " + pct + "%");
+                            }
+                        } else {
+                            long mb = downloaded / (1024 * 1024);
+                            emitUpdateProgress(50, "downloading", "جاري التحميل... (" + mb + " MB)");
+                        }
+                    }
+                    out.flush();
+                }
+
+                // Verify APK magic header (ZIP: 'P' 'K') and reasonable file size
+                if (outFile.length() < 100_000) {
+                    emitUpdateProgress(0, "error", "الملف الذي تم تنزيله غير صالح أو ناقص. تأكد من رابط الـ APK.");
+                    return;
+                }
+                try (FileInputStream fis = new FileInputStream(outFile)) {
+                    int b0 = fis.read();
+                    int b1 = fis.read();
+                    if (b0 != 0x50 || b1 != 0x4B) {
+                        emitUpdateProgress(0, "error", "الرابط لا يشير إلى ملف APK مباشر.");
+                        return;
+                    }
+                }
+
+                readyApkFile = outFile;
+                emitUpdateProgress(100, "ready", "اكتمل تحميل التحديث، جاري فتح التثبيت...");
+
+                mainHandler.post(() -> {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !getPackageManager().canRequestPackageInstalls()) {
+                        waitingForInstallPermission = true;
+                        showToast("يرجى تفعيل خيار السماح بتثبيت التطبيقات من هذا المصدر");
+                        Intent permIntent = new Intent(
+                                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                Uri.parse("package:" + getPackageName())
+                        );
+                        startActivity(permIntent);
+                    } else {
+                        launchApkInstaller(outFile);
+                    }
+                });
+            } catch (Exception e) {
+                emitUpdateProgress(0, "error", "فشل تحميل التحديث: " + (e.getMessage() != null ? e.getMessage() : "خطأ في الاتصال"));
+            } finally {
+                if (conn != null) conn.disconnect();
+            }
+        });
+    }
+
+    private void launchApkInstaller(File apkFile) {
+        try {
+            Uri apkUri = FileProvider.getUriForFile(
+                    this,
+                    getPackageName() + ".fileprovider",
+                    apkFile
+            );
+            Intent intent = new Intent(Intent.ACTION_VIEW);
+            intent.setDataAndType(apkUri, "application/vnd.android.package-archive");
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(intent);
+        } catch (Exception e) {
+            emitUpdateProgress(0, "error", "تعذر فتح مثبت التطبيقات: " + e.getMessage());
+            showToast("تعذر فتح مثبت التطبيقات");
+        }
+    }
+
+    private class AndroidBridge {
+
+        @JavascriptInterface
+        public void openExternalUrl(String url) {
+            mainHandler.post(() -> openUrlExternally(url));
+        }
+
+        @JavascriptInterface
+        public String getAppInfo() {
+            try {
+                PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+                long vc = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+                        ? pi.getLongVersionCode()
+                        : pi.versionCode;
+                JSONObject obj = new JSONObject();
+                obj.put("versionCode", vc);
+                obj.put("versionName", pi.versionName != null ? pi.versionName : "1.0.0");
+                obj.put("packageName", getPackageName());
+                obj.put("platform", "android");
+                return obj.toString();
+            } catch (Exception e) {
+                return "{\"versionCode\":1,\"versionName\":\"1.0.0\",\"platform\":\"android\"}";
+            }
+        }
+
+        @JavascriptInterface
+        public void downloadAndInstallApk(String apkUrl, String versionName) {
+            if (apkUrl == null || apkUrl.trim().isEmpty()) {
+                emitUpdateProgress(0, "error", "رابط ملف التحديث غير متوفر.");
+                return;
+            }
+            String clean = apkUrl.trim();
+            if (!clean.startsWith("https://") && !clean.startsWith("http://")) {
+                emitUpdateProgress(0, "error", "رابط التحديث يجب أن يبدأ بـ https://");
+                return;
+            }
+            pendingApkUrl = clean;
+            pendingApkVersion = versionName;
+            startApkDownload(clean, versionName);
+        }
+
+        @JavascriptInterface
+        public void fetchText(String reqId, String url) {
+            executor.execute(() -> {
+                HttpURLConnection conn = null;
+                try {
+                    conn = openFollowingRedirects(url);
+                    int code = conn.getResponseCode();
+                    if (code < 200 || code >= 300) {
+                        sendFetchCallback(reqId, false, "HTTP " + code);
+                        return;
+                    }
+                    StringBuilder sb = new StringBuilder();
+                    try (BufferedReader br = new BufferedReader(
+                            new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8))) {
+                        String line;
+                        while ((line = br.readLine()) != null) {
+                            sb.append(line).append('\n');
+                        }
+                    }
+                    sendFetchCallback(reqId, true, sb.toString());
+                } catch (Exception e) {
+                    sendFetchCallback(reqId, false, e.getMessage() != null ? e.getMessage() : "network error");
+                } finally {
+                    if (conn != null) conn.disconnect();
+                }
+            });
+        }
+
+        private void sendFetchCallback(String reqId, boolean ok, String body) {
+            String js = "window.__onNativeFetch && window.__onNativeFetch("
+                    + JSONObject.quote(reqId) + ", "
+                    + (ok ? "true" : "false") + ", "
+                    + JSONObject.quote(body != null ? body : "") + ");";
+            mainHandler.post(() -> webView.evaluateJavascript(js, null));
+        }
+
+        @JavascriptInterface
+        public void setThemeBars(boolean isDark) {
+            mainHandler.post(() -> {
+                applyBarColors(isDark);
+                webView.setBackgroundColor(Color.parseColor(isDark ? "#0B1117" : "#F8FAFC"));
+            });
+        }
+
+        @JavascriptInterface
+        public void shareText(String title, String text) {
+            mainHandler.post(() -> {
+                try {
+                    Intent sendIntent = new Intent(Intent.ACTION_SEND);
+                    sendIntent.setType("text/plain");
+                    sendIntent.putExtra(Intent.EXTRA_SUBJECT, title);
+                    sendIntent.putExtra(Intent.EXTRA_TEXT, text);
+                    startActivity(Intent.createChooser(sendIntent, "مشاركة عبر"));
+                } catch (Exception e) {
+                    showToast("تعذر فتح المشاركة");
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void copyToClipboard(String text) {
+            mainHandler.post(() -> {
+                ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                if (cm != null) {
+                    cm.setPrimaryClip(ClipData.newPlainText("text", text));
+                    showToast("تم النسخ");
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void showToast(String msg) {
+            MainActivity.this.showToast(msg);
+        }
+    }
+}
