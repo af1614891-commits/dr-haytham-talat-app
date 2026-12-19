@@ -31,7 +31,7 @@
   );
 
   const state = {
-    appMeta: { repo: "", releaseJsonUrl: "", versionName: "1.0.9", versionCode: 10 },
+    appMeta: { repo: "", releaseJsonUrl: "", versionName: "1.0.10", versionCode: 11 },
     installedVersionCode: 1,
     installedVersionName: "1.0.0",
     latestRelease: null,
@@ -1492,7 +1492,7 @@
 })();
 
 
-;(function initHtTopUpdateBanner() {
+;(function initHtTopUpdateBannerV10() {
   function showBanner(info) {
     const banner = document.getElementById("htUpdateBanner");
     if (!banner) return;
