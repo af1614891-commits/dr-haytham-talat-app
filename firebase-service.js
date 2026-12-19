@@ -499,7 +499,7 @@
         };
       },
 
-      createTicket: function (user, subject, messageText) {
+      createTicket: function (user, subject, messageText, attachments) {
         var now = nowIso();
         var tid = makeId("t");
         state.tickets.push({
@@ -513,6 +513,7 @@
           unreadByUser: false,
           lastMessage: messageText.trim(),
           lastSenderRole: user.role || "user",
+          attachments: Array.isArray(attachments) ? attachments : [],
           createdAt: now,
           updatedAt: now
         });
@@ -523,6 +524,7 @@
           senderName: user.name || "مستخدم",
           senderEmail: user.email || "",
           senderRole: user.role || "user",
+          attachments: Array.isArray(attachments) ? attachments : [],
           createdAt: now
         }];
         persist();
@@ -845,7 +847,7 @@
           });
       },
 
-      createTicket: function (user, subject, messageText) {
+      createTicket: function (user, subject, messageText, attachments) {
         var now = nowIso();
         var cleanSubj = String(subject || "").trim();
         var cleanText = String(messageText || "").trim();
@@ -871,6 +873,7 @@
           senderName: user.name || "مستخدم",
           senderEmail: user.email || "",
           senderRole: user.role || "user",
+          attachments: Array.isArray(attachments) ? attachments : [],
           createdAt: now
         });
         return batch.commit().then(function () { return ref.id; });
@@ -948,15 +951,29 @@ if (typeof window !== 'undefined') {
   window.FirebaseService = window.FirebaseService || {};
   if (typeof window.FirebaseService.uploadSupervisionAttachment !== 'function') {
     window.FirebaseService.uploadSupervisionAttachment = async function (file, kind) {
+      const maxBytes = kind === 'pdf' ? 8 * 1024 * 1024 : 5 * 1024 * 1024;
+      if (file.size > maxBytes) {
+        throw new Error(kind === 'pdf' ? 'حجم ملف PDF يجب ألا يتجاوز 8 ميجابايت.' : 'حجم الصورة يجب ألا يتجاوز 5 ميجابايت.');
+      }
       const safeName = `${Date.now()}_${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
       const folder = kind === 'pdf' ? 'supervision_pdfs' : 'supervision_images';
-      if (window.firebase && window.firebase.storage) {
-        const ref = window.firebase.storage().ref().child(`${folder}/${safeName}`);
-        const snap = await ref.put(file);
-        const url = await snap.ref.getDownloadURL();
-        return { name: file.name, kind, url, uploadedAt: Date.now() };
+      if (window.firebase && typeof window.firebase.storage === 'function' && window.APP_CONFIG && window.APP_CONFIG.firebase && window.APP_CONFIG.firebase.storageBucket) {
+        try {
+          const ref = window.firebase.storage().ref().child(`${folder}/${safeName}`);
+          const snap = await ref.put(file);
+          const url = await snap.ref.getDownloadURL();
+          return { name: file.name, kind, url, uploadedAt: Date.now() };
+        } catch (storageErr) {
+          console.warn('Storage upload fallback to data URL:', storageErr);
+        }
       }
-      return { name: file.name, kind, url: URL.createObjectURL(file), uploadedAt: Date.now() };
+      const dataUrl = await new Promise(function (resolve, reject) {
+        const reader = new FileReader();
+        reader.onload = function () { resolve(reader.result); };
+        reader.onerror = function () { reject(new Error('تعذر قراءة الملف من الهاتف.')); };
+        reader.readAsDataURL(file);
+      });
+      return { name: file.name, kind, url: dataUrl, uploadedAt: Date.now() };
     };
   }
 }

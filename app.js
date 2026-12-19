@@ -809,30 +809,57 @@
   }
 
   function openNewTicketModal() {
+    var modalAttachments = [];
     openModal(
       "رسالة جديدة للإشراف",
       '<form id="new-ticket-form">' +
         '<div class="form-group"><label>موضوع الرسالة</label><input id="tk-subject" class="input" required placeholder="مثال: استفسار عن محاضرة / طلب إضافة دورة / بلاغ عن رابط" /></div>' +
-        '<div class="form-group"><label>نص الرسالة</label><textarea id="tk-body" class="textarea" required placeholder="اكتب رسالتك بوضوح وسيصلك الرد هنا داخل التطبيق..."></textarea></div>' +
+        '<div class="form-group"><label>نص الرسالة</label><textarea id="tk-body" class="textarea" placeholder="اكتب رسالتك بوضوح أو أرفق صورة / PDF..."></textarea></div>' +
+        '<div class="supervision-attachments-bar" style="margin-bottom:10px;">' +
+          '<label class="btn-upload-pdf" for="modalPdfInput">📄 إرفاق PDF</label>' +
+          '<input type="file" id="modalPdfInput" accept="application/pdf,.pdf" style="display:none;" />' +
+          '<label class="btn-upload-img" for="modalImgInput">🖼️ إرفاق صورة</label>' +
+          '<input type="file" id="modalImgInput" accept="image/*" style="display:none;" />' +
+        '</div>' +
+        '<div id="modal-att-preview" style="font-size:0.82rem;color:var(--gold);margin-bottom:10px;"></div>' +
         '<button type="submit" class="btn btn-primary btn-block">إرسال للإشراف</button>' +
       '</form>',
       function (m) {
-        pendingSupervisionAttachment = null;
         var prevEl = m.querySelector("#modal-att-preview");
         var mPdf = m.querySelector("#modalPdfInput");
         var mImg = m.querySelector("#modalImgInput");
+        function renderPreview() {
+          if (!prevEl) return;
+          if (!modalAttachments.length) { prevEl.innerHTML = ""; return; }
+          prevEl.innerHTML = modalAttachments.map(function (a, i) {
+            return '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border-radius:8px;background:var(--surface-2);margin-bottom:4px;">' +
+              '<span>' + (a.kind === "pdf" ? "📄 " : "🖼️ ") + escapeHtml(a.name) + '</span>' +
+              '<button type="button" class="btn btn-ghost btn-sm" data-rm-att="' + i + '">✕</button>' +
+            '</div>';
+          }).join("");
+          prevEl.querySelectorAll("[data-rm-att]").forEach(function (btn) {
+            btn.addEventListener("click", function () {
+              var idx = Number(btn.getAttribute("data-rm-att"));
+              modalAttachments.splice(idx, 1);
+              renderPreview();
+            });
+          });
+        }
         function bindPicker(inp, kind) {
           if (!inp) return;
           inp.addEventListener("change", async function (ev) {
             var f = ev.target.files && ev.target.files[0];
             if (!f) return;
-            if (prevEl) prevEl.textContent = "جاري رفع " + f.name + "...";
-            var uploaded = await window.handleSupervisionFileUpload(f, kind);
-            if (uploaded) {
-              pendingSupervisionAttachment = uploaded;
-              if (prevEl) prevEl.textContent = (kind === "pdf" ? "📄 " : "🖼️ ") + uploaded.name + " (جاهز للإرسال)";
-            } else if (prevEl) {
-              prevEl.textContent = "";
+            if (prevEl) prevEl.textContent = "جاري تجهيز " + f.name + "...";
+            try {
+              var uploaded = await window.handleSupervisionFileUpload(f, kind);
+              if (uploaded) {
+                modalAttachments.push(uploaded);
+                renderPreview();
+                showToast("تم إرفاق " + (kind === "pdf" ? "ملف PDF" : "الصورة"));
+              }
+            } catch (err) {
+              showToast(err.message || "تعذر إرفاق الملف");
             }
             ev.target.value = "";
           });
@@ -843,14 +870,19 @@
           e.preventDefault();
           var subj = m.querySelector("#tk-subject").value.trim();
           var body = m.querySelector("#tk-body").value.trim();
-          if (!subj || !body) return;
-          var attPayload = pendingSupervisionAttachment ? [pendingSupervisionAttachment] : [];
-          ds.createTicket(state.user, subj, body, attPayload).then(function (tid) {
-            pendingSupervisionAttachment = null;
+          if (!subj && !modalAttachments.length) { showToast("اكتب موضوع الرسالة أو أرفق ملفاً"); return; }
+          var finalSubject = subj || (modalAttachments[0].kind === "pdf" ? "ملف PDF للإشراف" : "صورة للإشراف");
+          var finalBody = body || (modalAttachments.length ? "مرفق: " + modalAttachments.map(function (x) { return x.name; }).join(", ") : "");
+          var submitBtn = m.querySelector("button[type='submit']");
+          if (submitBtn) submitBtn.disabled = true;
+          ds.createTicket(state.user, finalSubject, finalBody, modalAttachments).then(function (tid) {
             closeModal();
             showToast("تم إرسال رسالتك للإشراف");
             openTicketChat(tid);
-          }).catch(function (err) { showToast(err.message); });
+          }).catch(function (err) {
+            if (submitBtn) submitBtn.disabled = false;
+            showToast(err.message);
+          });
         });
       }
     );
@@ -884,9 +916,17 @@
             state.activeTicketMessages.map(function (msg) {
               var isMine = msg.senderId === state.user.uid;
               var isAdmMsg = msg.senderRole === "admin" || msg.senderRole === "super_admin";
+              var atts = Array.isArray(msg.attachments) ? msg.attachments : [];
+              var attHtml = atts.map(function (a) {
+                if (!a || !a.url) return "";
+                if (a.kind === "image") {
+                  return '<div class="att-box" style="margin-top:8px;"><img src="' + escapeHtml(a.url) + '" alt="' + escapeHtml(a.name || "image") + '" style="max-width:220px;border-radius:10px;display:block;margin-bottom:6px;" /><button type="button" class="btn btn-ghost btn-sm" onclick="window.downloadSupervisionAttachment(\'' + escapeHtml(a.url) + '\', \'' + escapeHtml(a.name || "image.jpg") + '\')">تحميل الصورة</button></div>';
+                }
+                return '<div class="supervision-attachment-card"><span>📄 ' + escapeHtml(a.name || "file.pdf") + '</span><button type="button" class="supervision-download-btn" onclick="window.downloadSupervisionAttachment(\'' + escapeHtml(a.url) + '\', \'' + escapeHtml(a.name || "file.pdf") + '\')">فتح / تحميل PDF</button></div>';
+              }).join("");
               return '<div class="msg-bubble ' + (isMine ? "msg-mine" : ("msg-other" + (isAdmMsg ? " msg-admin-reply" : ""))) + '">' +
                 '<div class="msg-meta">' + escapeHtml(msg.senderName) + (isAdmMsg ? " (الإشراف)" : "") + ' • ' + escapeHtml(formatDate(msg.createdAt)) + '</div>' +
-                escapeHtml(msg.text) +
+                escapeHtml(msg.text) + attHtml +
               '</div>';
             }).join("") +
           '</div>' +
