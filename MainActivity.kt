@@ -36,6 +36,7 @@ class MainActivity : AppCompatActivity() {
     private val ioExecutor = Executors.newSingleThreadExecutor()
     private var pendingInstallFile: File? = null
     private var isDownloading = false
+    private var keepAudioAliveInBackground = false
 
     companion object {
         private const val START_URL = "https://appassets.androidplatform.net/assets/index.html"
@@ -106,32 +107,14 @@ class MainActivity : AppCompatActivity() {
                 view: WebView,
                 request: WebResourceRequest
             ): Boolean {
-                val url = request.url.toString()
-
-                // 1) Allow app assets & embedded YouTube players inside WebView
-                if (url.startsWith("https://appassets.androidplatform.net/") ||
-                    url.contains("youtube.com/embed") ||
-                    url.contains("youtube-nocookie.com/embed") ||
-                    url.contains("docs.google.com/gview")
-                ) {
+                val reqUrl = request?.url?.toString() ?: ""
+                if (reqUrl.contains("youtube.com/embed") || reqUrl.contains("youtube-nocookie.com/embed")) {
                     return false
                 }
-
-                // 2) Intercept any YouTube watch/short/youtu.be link and open inside the built-in player modal
-                val ytMatch = Regex("(?:youtu\\.be/|youtube\\.com/(?:watch\\?v=|shorts/|live/))([A-Za-z0-9_-]{11})")
-                    .find(url)
-                if (ytMatch != null) {
-                    val vid = ytMatch.groupValues[1]
-                    view.post {
-                        view.evaluateJavascript(
-                            "window.htOpenVideoPlayer && window.htOpenVideoPlayer('مشاهدة المحاضرة', '$vid');",
-                            null
-                        )
-                    }
-                    return true
+                val url = request.url.toString()
+                if (url.startsWith("https://appassets.androidplatform.net/")) {
+                    return false
                 }
-
-                // 3) Any other external URL opens in browser
                 openExternalUrl(url)
                 return true
             }
@@ -150,6 +133,14 @@ class MainActivity : AppCompatActivity() {
         })
 
         webView.loadUrl(START_URL)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        if (keepAudioAliveInBackground) {
+            webView.onResume()
+            webView.resumeTimers()
+        }
     }
 
     override fun onResume() {
@@ -196,11 +187,7 @@ class MainActivity : AppCompatActivity() {
         }.toString()
         runOnUiThread {
             if (!isFinishing && !isDestroyed) {
-                webView.evaluateJavascript(
-                    "window.__onNativeUpdateEvent && window.__onNativeUpdateEvent($payload);" +
-                    "window.onApkDownloadProgress && window.onApkDownloadProgress($progress, 0, 0, '$message');",
-                    null
-                )
+                webView.evaluateJavascript("window.__onNativeUpdateEvent && window.__onNativeUpdateEvent($payload);", null)
             }
         }
     }
@@ -268,6 +255,11 @@ class MainActivity : AppCompatActivity() {
     inner class AndroidBridge {
 
         @JavascriptInterface
+        fun setAudioOnlyMode(enabled: Boolean) {
+            keepAudioAliveInBackground = enabled
+        }
+
+        @JavascriptInterface
         fun getAppVersionCode(): Int {
             return try {
                 val pInfo = packageManager.getPackageInfo(packageName, 0)
@@ -314,11 +306,6 @@ class MainActivity : AppCompatActivity() {
             runOnUiThread {
                 Toast.makeText(this@MainActivity, message, Toast.LENGTH_SHORT).show()
             }
-        }
-
-        @JavascriptInterface
-        fun downloadAndInstallApk(apkUrl: String) {
-            downloadAndInstallUpdate(apkUrl, "latest")
         }
 
         @JavascriptInterface

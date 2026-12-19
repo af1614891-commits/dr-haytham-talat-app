@@ -1,10 +1,10 @@
 {
   "appName": "مكتبة د. هيثم طلعت",
   "applicationId": "com.drhaithamtalaat.academy",
-  "versionName": "1.0.21",
-  "versionCode": 22,
+  "versionName": "1.0.22",
+  "versionCode": 23,
   "forceUpdate": false,
-  "changelog": "إضافة شريط تحميل حقيقي للتحديث داخل التطبيق بدون تحويل لـ GitHub، وإصلاح زر فحص التحديث، وتحسين المشغّل المدمج عبر youtube-nocookie.",
+  "changelog": "تفعيل وضع الصوت فقط في الخلفية عند قفل الشاشة عبر AndroidBridge و onPause و WAKE_LOCK.",
   "apkUrl": "https://github.com/af1614891-commits/dr-haytham-talat-app/releases/latest",
   "downloadUrl": "https://github.com/af1614891-commits/dr-haytham-talat-app/releases/latest"
 }
