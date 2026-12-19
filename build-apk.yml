@@ -115,11 +115,11 @@ jobs:
           import json, os
           with open('version.json', 'r', encoding='utf-8') as f:
               data = json.load(f)
-          json_vc = int(data.get('versionCode', 1))
+          json_vc = int(data.get("versionCode", 13))
           run_num = int(os.environ.get('GITHUB_RUN_NUMBER', '1'))
           final_vc = max(json_vc, run_num)
           override = (os.environ.get('VER_OVERRIDE') or '').strip()
-          final_vn = override if override else str(data.get('versionName', '1.0.0'))
+          final_vn = override if override else str(data.get("versionName", "1.1.4"))
           repo = os.environ.get('GITHUB_REPOSITORY', '')
           apk_url = f"https://github.com/{repo}/releases/download/latest/dr-ahmed-yahya-latest.apk" if repo else data.get('apkUrl', '')
           out = {
@@ -140,7 +140,7 @@ jobs:
           VER_OVERRIDE: ${{ github.event.inputs.version_name_override }}
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: 'temurin'
           java-version: '17'
