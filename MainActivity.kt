@@ -107,14 +107,29 @@ class MainActivity : AppCompatActivity() {
                 view: WebView,
                 request: WebResourceRequest
             ): Boolean {
-                val reqUrl = request?.url?.toString() ?: ""
-                if (reqUrl.contains("youtube.com/embed") || reqUrl.contains("youtube-nocookie.com/embed")) {
-                    return false
-                }
                 val url = request.url.toString()
-                if (url.startsWith("https://appassets.androidplatform.net/")) {
+
+                if (url.startsWith("https://appassets.androidplatform.net/") ||
+                    url.contains("youtube.com/embed") ||
+                    url.contains("youtube-nocookie.com/embed") ||
+                    url.contains("docs.google.com/gview")
+                ) {
                     return false
                 }
+
+                val ytMatch = Regex("(?:youtu\\.be/|youtube\\.com/(?:watch\\?v=|shorts/|live/))([A-Za-z0-9_-]{11})")
+                    .find(url)
+                if (ytMatch != null) {
+                    val vid = ytMatch.groupValues[1]
+                    view.post {
+                        view.evaluateJavascript(
+                            "window.htOpenVideoPlayer && window.htOpenVideoPlayer('مشاهدة المحاضرة', '$vid');",
+                            null
+                        )
+                    }
+                    return true
+                }
+
                 openExternalUrl(url)
                 return true
             }
@@ -306,6 +321,11 @@ class MainActivity : AppCompatActivity() {
             runOnUiThread {
                 Toast.makeText(this@MainActivity, message, Toast.LENGTH_SHORT).show()
             }
+        }
+
+        @JavascriptInterface
+        fun downloadAndInstallApk(apkUrl: String) {
+            downloadAndInstallUpdate(apkUrl, "latest")
         }
 
         @JavascriptInterface
