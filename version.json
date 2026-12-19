@@ -1,8 +1,8 @@
 {
   "appName": "مكتبة د. هيثم طلعت",
   "applicationId": "com.drhaithamtalaat.academy",
-  "versionName": "1.0.2",
-  "versionCode": 3,
+  "versionName": "1.0.3",
+  "versionCode": 4,
   "forceUpdate": false,
-  "changelog": "عزل كامل لبيانات ومستخدمي وأدمن مكتبة د. هيثم طلعت داخل مجموعات ht_* للعمل على نفس مشروع Firebase الحالي (dr-ahmed-yahia-app) بدون أي تداخل."
+  "changelog": "وضع ملف بناء GitHub Actions تلقائياً داخل المسار الصحيح .github/workflows/build-apk.yml مع تحسين إعدادات التشغيل، والإبقاء على عزل بيانات ht_* لنفس مشروع Firebase."
 }
