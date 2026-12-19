@@ -31,7 +31,7 @@
   );
 
   const state = {
-    appMeta: { repo: "", releaseJsonUrl: "", versionName: "1.0.4", versionCode: 5 },
+    appMeta: { repo: "", releaseJsonUrl: "", versionName: "1.0.5", versionCode: 6 },
     installedVersionCode: 1,
     installedVersionName: "1.0.0",
     latestRelease: null,
@@ -553,13 +553,13 @@
     }
 
     // Latest videos
-    const latestV = state.videos.slice(0, 6);
+    const latestV = state.videos;
     $("homeVideosList").innerHTML = latestV.length
       ? latestV.map(videoCardHtml).join("")
       : `<div class="empty-state">لا توجد محاضرات مضافة بعد.</div>`;
 
     // Featured books
-    const latestB = state.books.slice(0, 4);
+    const latestB = state.books;
     $("homeBooksGrid").innerHTML = latestB.length
       ? latestB.map(bookCardHtml).join("")
       : `<div class="empty-state" style="grid-column:1/-1">لا توجد كتب مضافة بعد.</div>`;
@@ -744,7 +744,9 @@
         });
       renderAdminUsers();
     } catch (err) {
-      $("adminUsersList").innerHTML = `<div class="empty-state">تعذر جلب المستخدمين. تأكد من إضافة قواعد <code>ht_*</code> من ملف <code>firestore.rules</code> داخل قواعد المشروع الحالية دون حذف القواعد القديمة.</div>`;
+      const code = escapeHtml((err && err.code) || "unknown");
+      const msg = escapeHtml((err && err.message) || "");
+      $("adminUsersList").innerHTML = `<div class="empty-state">تعذر جلب المستخدمين (<code>${code}</code>). ${msg ? `<br><small>${msg}</small><br>` : ""}تأكد من إضافة قواعد <code>ht_*</code> من ملف <code>firestore.rules</code> داخل قواعد المشروع الحالية دون حذف القواعد القديمة.</div>`;
     }
   }
 
