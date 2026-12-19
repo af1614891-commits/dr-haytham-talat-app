@@ -4,5 +4,5 @@
   "versionName": "1.0.3",
   "versionCode": 4,
   "forceUpdate": false,
-  "changelog": "وضع ملف بناء GitHub Actions تلقائياً داخل المسار الصحيح .github/workflows/build-apk.yml مع تحسين إعدادات التشغيل، والإبقاء على عزل بيانات ht_* لنفس مشروع Firebase."
+  "changelog": "نسخة مسطّحة بالكامل (بدون مجلدات فرعية) مع تحسينات ملف build-apk.yml وعزل بيانات ht_* للعمل على نفس مشروع Firebase الحالي."
 }

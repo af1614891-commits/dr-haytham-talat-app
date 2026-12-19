@@ -1,15 +1,17 @@
-# مكتبة د. هيثم طلعت — الإصدار 1.0.3 (جاهز مباشرة لـ GitHub Actions)
+# مكتبة د. هيثم طلعت — الإصدار 1.0.3 (ZIP مسطّح بالكامل)
 
-تم ترتيب الملفات داخل هذا الـ ZIP بنفس هيكل المستودع المطلوب تماماً:
-- الملف **`build-apk.yml`** موضوع بالفعل داخل المسار الصحيح: **`.github/workflows/build-apk.yml`**.
-- باقي الملفات في المجلد الرئيسي (Root) بدون مجلد خارجي يغلّف الأرشيف.
-- ملف **`firebase-config.js`** غير موجود داخل الـ ZIP حتى يظل ملفك الحالي كما هو دون حذف أو استبدال.
+جميع الـ 11 ملفاً داخل هذا الأرشيف **مسطّحة في المستوى الأول بدون أي مجلدات فرعية أو مخفية**، ولا يحتوي الأرشيف على `firebase-config.js` حتى يظل ملفك الحالي كما هو دون استبدال.
 
-## تحذير مهم قبل الرفع من الموبايل
-- بعض مديري الملفات على الموبايل تُخفي المجلدات التي تبدأ بنقطة مثل **`.github`**. تأكد من تفعيل خيار **إظهار الملفات المخفية (Show hidden files)** بعد فك الضغط حتى ترى مجلد `.github/workflows/build-apk.yml`.
-- احذف أي نسخة قديمة من `build-apk.yml` كانت مرفوعة في المجلد الرئيسي (Root) للمستودع.
-- تأكد من تفعيل صلاحيات البناء في GitHub: **Settings ← Actions ← General ← Workflow permissions ← Read and write permissions**.
+## خطوات الرفع إلى GitHub
+1. ارفع الملفات التالية مباشرة إلى المجلد الرئيسي (**Root**) في المستودع:
+   - `index.html`, `styles.css`, `app.js`, `version.json`, `MainActivity.kt`, `AndroidManifest.xml`, `app-icon.png` (ويمكنك ترك `firestore.rules` و`firebase-config.example.js` و`README-SETUP.md` كمرجع).
+   - **لا تحذف ولا تعدّل `firebase-config.js` الموجود في مستودعك.**
+2. **مهم جداً لتشغيل البناء (GitHub Actions):**
+   - GitHub لا يقرأ ملف البناء إلا داخل المسار **`.github/workflows/build-apk.yml`**.
+   - إذا رفعت `build-apk.yml` في المجلد الرئيسي، افتحه على GitHub واضغط أيقونة القلم (Edit) واكتب في خانة اسم الملف في الأعلى: `.github/workflows/build-apk.yml` ثم اضغط **Commit changes** (أو استخدم **Add file → Create new file** وألصق محتواه في نفس المسار).
+3. **إعدادات Actions:** تأكد من **Settings ← Actions ← General** أن الخيار **Allow all actions and reusable workflows** مفعّل، وتحت **Workflow permissions** اختر **Read and write permissions** ثم **Save**.
 
 ## عزل البيانات على نفس مشروع Firebase (`dr-ahmed-yahia-app`)
 - جميع المجموعات معزولة ببادئة `ht_`: `ht_users`, `ht_courses`, `ht_videos`, `ht_books`, `ht_appMeta`.
-- افتح **Firebase Console** → مشروع `dr-ahmed-yahia-app` → **Firestore Database** → **Rules**، واترك القواعد القديمة كما هي، وألصق محتوى `firestore.rules` **داخل** `match /databases/{database}/documents { ... }` (وقبل أي قاعدة `match /{document=**}` إن وُجدت)، ثم اضغط **Publish**.
+- افتح **Firebase Console** → مشروع `dr-ahmed-yahia-app` → **Firestore Database** → **Rules**.
+- اترك القواعد القديمة لتطبيق د. أحمد يحيى كما هي، وألصق محتوى `firestore.rules` **داخل** `match /databases/{database}/documents { ... }` (وقبل أي قاعدة `match /{document=**}` إن وُجدت)، ثم اضغط **Publish**.
