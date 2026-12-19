@@ -1,9 +1,10 @@
 {
   "appName": "مكتبة د. هيثم طلعت",
   "applicationId": "com.drhaithamtalaat.academy",
-  "versionName": "1.0.18",
-  "versionCode": 19,
+  "versionName": "1.0.19",
+  "versionCode": 20,
   "forceUpdate": false,
-  "changelog": "إضافة مشغّل فيديو مدمج داخل التطبيق (لا يحولك لليوتيوب تلقائياً) مع زر وضع الصوت فقط وزر اختياري للفتح في يوتيوب.",
-  "apkUrl": ""
+  "changelog": "نسخة نظيفة توحّد نظام التحديثات وتُصلح زر تنزيل التحديث وزر الفحص اليدوي بشكل كامل.",
+  "apkUrl": "https://github.com/af1614891-commits/dr-haytham-talat-app/releases/latest",
+  "downloadUrl": "https://github.com/af1614891-commits/dr-haytham-talat-app/releases/latest"
 }

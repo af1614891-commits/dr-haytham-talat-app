@@ -1806,3 +1806,58 @@ body.light .ht-player-sheet {
   background: rgba(239, 68, 68, 0.14);
   color: #EF4444;
 }
+
+
+/* === v1.0.19 Clean Unified Update Banner === */
+#htCleanUpdateBanner {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  margin: 8px 10px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #065F46, #047857);
+  color: #FFFFFF;
+  border: 1px solid rgba(52, 211, 153, 0.55);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+  position: relative;
+  z-index: 500;
+}
+#htCleanUpdateBanner.show {
+  display: flex;
+}
+.ht-upd-info {
+  flex: 1;
+  min-width: 0;
+}
+.ht-upd-title {
+  font-size: 13px;
+  font-weight: 800;
+  margin-bottom: 2px;
+}
+.ht-upd-sub {
+  font-size: 11px;
+  opacity: 0.92;
+}
+.ht-upd-actions {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.ht-upd-btn {
+  border: none;
+  border-radius: 8px;
+  padding: 6px 11px;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.ht-upd-btn.download {
+  background: #34D399;
+  color: #052E16;
+}
+.ht-upd-btn.dismiss {
+  background: rgba(255, 255, 255, 0.18);
+  color: #FFFFFF;
+}

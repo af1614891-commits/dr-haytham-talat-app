@@ -31,7 +31,7 @@
   );
 
   const state = {
-    appMeta: { repo: "", releaseJsonUrl: "", versionName: "1.0.18", versionCode: 19 },
+    appMeta: { repo: "", releaseJsonUrl: "", versionName: "1.0.19", versionCode: 20 },
     installedVersionCode: 1,
     installedVersionName: "1.0.0",
     latestRelease: null,
@@ -1576,8 +1576,8 @@
 
 
 ;(function initGitHubAutoUpdateCheckerV15() {
-  const CURRENT_VERSION_CODE = 19;
-  const CURRENT_VERSION_NAME = "1.0.18";
+  const CURRENT_VERSION_CODE = 20;
+  const CURRENT_VERSION_NAME = "1.0.19";
   const DISMISSED_KEY = "ht_dismissed_update_code";
 
   // Clear old dismissed flag if current installed version caught up or surpassed it
@@ -2064,4 +2064,107 @@
       }
     }
   }, true);
+})();
+
+
+;(function initCleanUnifiedUpdaterV19() {
+  const CURRENT_CODE = 20;
+  const CURRENT_NAME = "1.0.19";
+  const REMOTE_URL = "https://raw.githubusercontent.com/af1614891-commits/dr-haytham-talat-app/main/version.json";
+  const FALLBACK_URL = "https://github.com/af1614891-commits/dr-haytham-talat-app/releases/latest";
+
+  function openExternalUrl(url) {
+    const target = url || FALLBACK_URL;
+    try {
+      if (window.AndroidBridge && typeof window.AndroidBridge.openExternal === "function") {
+        window.AndroidBridge.openExternal(target);
+        return;
+      }
+    } catch (_) {}
+    try {
+      const a = document.createElement("a");
+      a.href = target;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    } catch (_) {
+      window.location.href = target;
+    }
+  }
+
+  function ensureBanner() {
+    let el = document.getElementById("htCleanUpdateBanner");
+    if (el) return el;
+    el = document.createElement("div");
+    el.id = "htCleanUpdateBanner";
+    el.innerHTML = `
+      <div class="ht-upd-info">
+        <div class="ht-upd-title" id="htUpdTitle">يوجد تحديث جديد</div>
+        <div class="ht-upd-sub" id="htUpdSub">اضغط تنزيل للحصول على أحدث إصدار</div>
+      </div>
+      <div class="ht-upd-actions">
+        <button type="button" class="ht-upd-btn download" id="htUpdDownloadBtn">تنزيل التحديث</button>
+        <button type="button" class="ht-upd-btn dismiss" id="htUpdDismissBtn">إخفاء</button>
+      </div>
+    `;
+    document.body.insertBefore(el, document.body.firstChild);
+    document.getElementById("htUpdDismissBtn").onclick = () => el.classList.remove("show");
+    return el;
+  }
+
+  async function fetchRemoteVersion() {
+    const url = `${REMOTE_URL}?t=${Date.now()}`;
+    const res = await fetch(url, { cache: "no-store" });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    return await res.json();
+  }
+
+  window.checkForAppUpdate = async function(isManual) {
+    try {
+      const data = await fetchRemoteVersion();
+      const remoteCode = Number(data.versionCode || 0);
+      const remoteName = String(data.versionName || remoteCode || "");
+      const dlUrl = String(data.apkUrl || data.downloadUrl || data.url || FALLBACK_URL).trim();
+
+      if (remoteCode > CURRENT_CODE) {
+        const banner = ensureBanner();
+        document.getElementById("htUpdTitle").textContent = `تحديث جديد متاح (v${remoteName})`;
+        document.getElementById("htUpdSub").textContent = data.changelog || "تحسينات وإصلاحات جديدة";
+        document.getElementById("htUpdDownloadBtn").onclick = () => openExternalUrl(dlUrl);
+        banner.classList.add("show");
+        if (isManual && typeof window.showToast === "function") {
+          window.showToast(`يتوفر تحديث جديد: v${remoteName}`);
+        }
+      } else {
+        const banner = document.getElementById("htCleanUpdateBanner");
+        if (banner) banner.classList.remove("show");
+        if (isManual && typeof window.showToast === "function") {
+          window.showToast(`أنت على أحدث إصدار (v${CURRENT_NAME})`);
+        }
+      }
+    } catch (err) {
+      if (isManual && typeof window.showToast === "function") {
+        window.showToast("تعذر التحقق من التحديثات حالياً، تأكد من الاتصال بالإنترنت");
+      }
+    }
+  };
+
+  document.addEventListener("DOMContentLoaded", () => {
+    // Hide any legacy duplicate update banners if present
+    document.querySelectorAll(".update-banner, #updateBanner, #ghUpdateBanner").forEach((b) => {
+      if (b.id !== "htCleanUpdateBanner") b.style.display = "none";
+    });
+    // Hook manual check buttons cleanly
+    document.addEventListener("click", (e) => {
+      const btn = e.target.closest("#checkUpdateBtn, [data-check-update]");
+      if (btn) {
+        e.preventDefault();
+        window.checkForAppUpdate(true);
+      }
+    });
+    // Auto-check on startup
+    setTimeout(() => window.checkForAppUpdate(false), 1800);
+  });
 })();
