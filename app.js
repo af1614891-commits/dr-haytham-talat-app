@@ -1,4 +1,4 @@
-/* مكتبة د. هيثم طلعت - Core Application Logic (Clean v1.0.24) */
+/* مكتبة د. هيثم طلعت - Core Application Logic (v1.0.25) */
 (function () {
   "use strict";
 
@@ -11,6 +11,7 @@
   };
 
   const REMOTE_VERSION_URL = "https://raw.githubusercontent.com/af1614891-commits/dr-haytham-talat-app/main/version.json";
+  const TRANSCRIPTS_URL = "https://raw.githubusercontent.com/af1614891-commits/dr-haytham-talat-app/main/transcripts.json";
   const AUDIO_MODE_KEY = "ht_audio_only_mode_v1";
 
   const FALLBACK_THUMB = "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(
@@ -33,9 +34,9 @@
   );
 
   const state = {
-    appMeta: { repo: "af1614891-commits/dr-haytham-talat-app", releaseJsonUrl: REMOTE_VERSION_URL, versionName: "1.0.24", versionCode: 25 },
-    installedVersionCode: 25,
-    installedVersionName: "1.0.24",
+    appMeta: { repo: "af1614891-commits/dr-haytham-talat-app", releaseJsonUrl: REMOTE_VERSION_URL, versionName: "1.0.25", versionCode: 26 },
+    installedVersionCode: 26,
+    installedVersionName: "1.0.25",
     latestRelease: null,
     firebaseReady: false,
     auth: null,
@@ -46,6 +47,7 @@
     videos: [],
     books: [],
     users: [],
+    transcripts: [],
     announcement: "",
     selectedCourseId: "all",
     selectedBookCategory: "all",
@@ -57,7 +59,6 @@
   };
   window.state = state;
 
-  // -------------------- Helpers --------------------
   const $ = (id) => document.getElementById(id);
 
   function escapeHtml(str) {
@@ -67,6 +68,77 @@
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;")
       .replace(/'/g, "&#39;");
+  }
+
+  function highlightText(text, query) {
+    const safe = escapeHtml(text);
+    const q = String(query || "").trim();
+    if (!q) return safe;
+    const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const flexible = escaped
+      .replace(/[أإآا]/g, "[أإآا]")
+      .replace(/[ةه]/g, "[ةه]")
+      .replace(/[يى]/g, "[يى]");
+    try {
+      const regex = new RegExp(`(${flexible})`, "gi");
+      return safe.replace(regex, '<mark class="search-hl">$1</mark>');
+    } catch (_) {
+      return safe;
+    }
+  }
+
+  const DB_NAME = "HaithamAppDB";
+  const STORE_NAME = "cache";
+
+  function openCacheDB() {
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open(DB_NAME, 1);
+      req.onupgradeneeded = () => req.result.createObjectStore(STORE_NAME);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async function loadTranscriptsOfflineFirst() {
+    try {
+      const db = await openCacheDB();
+      const tx = db.transaction(STORE_NAME, "readonly");
+      const cached = await new Promise((resolve) => {
+        const req = tx.objectStore(STORE_NAME).get("transcripts");
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => resolve(null);
+      });
+      if (Array.isArray(cached) && cached.length) {
+        state.transcripts = cached;
+      }
+
+      fetch(TRANSCRIPTS_URL, { cache: "no-cache" })
+        .then(async (res) => {
+          if (!res.ok) return;
+          const freshEtag = res.headers.get("ETag") || res.headers.get("Last-Modified") || "";
+          const oldEtag = localStorage.getItem("ht_transcripts_etag") || "";
+          if (!cached || (freshEtag && freshEtag !== oldEtag)) {
+            const freshData = await res.json();
+            if (Array.isArray(freshData)) {
+              state.transcripts = freshData;
+              const wtx = db.transaction(STORE_NAME, "readwrite");
+              wtx.objectStore(STORE_NAME).put(freshData, "transcripts");
+              if (freshEtag) localStorage.setItem("ht_transcripts_etag", freshEtag);
+              if (cached) showToast("تم تحديث نصوص البحث في الخلفية ✓");
+            }
+          }
+        })
+        .catch(() => {});
+    } catch (_) {}
+  }
+
+  function getBookPage(bookId) {
+    return parseInt(localStorage.getItem(`ht_pdf_page_${bookId}`) || "1", 10);
+  }
+  function saveBookPage(bookId, page) {
+    const p = Math.max(1, parseInt(page || "1", 10));
+    localStorage.setItem(`ht_pdf_page_${bookId}`, String(p));
+    return p;
   }
 
   function safeUrl(url) {
@@ -207,9 +279,20 @@
     return map[code] || "حدث خطأ أثناء العملية، حاول مجدداً.";
   }
 
-  // -------------------- Built-in Video Player Modal --------------------
   function isAudioMode() {
     try { return localStorage.getItem(AUDIO_MODE_KEY) === "1"; } catch (_) { return false; }
+  }
+
+  function updateMediaSession(title, vid) {
+    if (!("mediaSession" in navigator)) return;
+    try {
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: title || "محاضرة",
+        artist: "د. هيثم طلعت",
+        album: "مكتبة د. هيثم طلعت",
+        artwork: vid ? [{ src: `https://img.youtube.com/vi/${vid}/hqdefault.jpg`, sizes: "480x360", type: "image/jpeg" }] : []
+      });
+    } catch (_) {}
   }
 
   function ensurePlayerModal() {
@@ -280,6 +363,7 @@
     modal.dataset.ytUrl = fullUrl;
     modal.querySelector("#htPlayerTitle").textContent = title || "مشاهدة المحاضرة";
     modal.querySelector("#htPlayerIframe").src = `https://www.youtube-nocookie.com/embed/${vid}?autoplay=1&rel=0&playsinline=1`;
+    updateMediaSession(title, vid);
 
     const audioOn = isAudioMode();
     modal.classList.toggle("audio-only", audioOn);
@@ -294,8 +378,81 @@
   }
   window.htOpenVideoPlayer = openBuiltInVideoPlayer;
 
-  // -------------------- Android Back Button Handler --------------------
+  function ensurePdfModal() {
+    let modal = document.getElementById("htPdfViewerModal");
+    if (modal) return modal;
+    modal = document.createElement("div");
+    modal.id = "htPdfViewerModal";
+    modal.innerHTML = `
+      <div class="ht-pdf-header">
+        <div class="ht-pdf-title" id="htPdfTitle">قارئ الكتاب</div>
+        <button type="button" class="ht-pdf-close" id="htPdfCloseBtn">إغلاق</button>
+      </div>
+      <div class="ht-pdf-toolbar">
+        <div class="ht-pdf-bookmark-wrap">
+          <span>🔖 علامة الصفحة:</span>
+          <input type="number" min="1" id="htPdfPageInput" class="ht-pdf-page-input" value="1" />
+          <button type="button" class="ht-pdf-btn" id="htPdfSavePageBtn">حفظ</button>
+        </div>
+        <button type="button" class="ht-pdf-btn" id="htPdfOpenExtBtn">↗ فتح/تحميل</button>
+      </div>
+      <iframe id="htPdfFrame" src="about:blank"></iframe>
+    `;
+    document.body.appendChild(modal);
+
+    modal.querySelector("#htPdfCloseBtn").onclick = () => {
+      modal.classList.remove("open");
+      const frame = modal.querySelector("#htPdfFrame");
+      if (frame) frame.src = "about:blank";
+    };
+    modal.querySelector("#htPdfSavePageBtn").onclick = () => {
+      const bid = modal.dataset.bookId || "";
+      if (!bid) return;
+      const saved = saveBookPage(bid, modal.querySelector("#htPdfPageInput").value);
+      showToast(`تم حفظ العلامة المرجعية عند صفحة ${saved}`);
+    };
+    modal.querySelector("#htPdfOpenExtBtn").onclick = () => {
+      const rawUrl = modal.dataset.bookUrl || "";
+      if (rawUrl) openExternalLink(rawUrl);
+    };
+    return modal;
+  }
+
+  function openBuiltInPdfReader(book) {
+    const rawUrl = safeUrl(book.url);
+    if (!rawUrl) {
+      showToast("رابط الكتاب غير صالح", true);
+      return;
+    }
+    const modal = ensurePdfModal();
+    const savedPage = getBookPage(book.id);
+    modal.dataset.bookId = book.id;
+    modal.dataset.bookUrl = rawUrl;
+    modal.querySelector("#htPdfTitle").textContent = book.title || "قارئ الكتاب";
+    modal.querySelector("#htPdfPageInput").value = String(savedPage);
+
+    const driveMatch = rawUrl.match(/drive\.google\.com\/file\/d\/([^/]+)/i) || rawUrl.match(/[?&]id=([a-zA-Z0-9_-]{10,})/);
+    let viewerUrl = "";
+    if (rawUrl.includes("drive.google.com") && driveMatch && driveMatch[1]) {
+      viewerUrl = `https://drive.google.com/file/d/${driveMatch[1]}/preview`;
+    } else {
+      viewerUrl = `https://docs.google.com/gview?embedded=true&url=${encodeURIComponent(rawUrl)}`;
+    }
+    modal.querySelector("#htPdfFrame").src = viewerUrl;
+    modal.classList.add("open");
+    if (savedPage > 1) {
+      showToast(`آخر صفحة وقفت عندها: صفحة ${savedPage}`);
+    }
+  }
+
   window.__handleAndroidBack = function () {
+    const pdf = document.getElementById("htPdfViewerModal");
+    if (pdf && pdf.classList.contains("open")) {
+      pdf.classList.remove("open");
+      const frame = document.getElementById("htPdfFrame");
+      if (frame) frame.src = "about:blank";
+      return true;
+    }
     const player = document.getElementById("htPlayerModal");
     if (player && player.classList.contains("open")) {
       player.classList.remove("open");
@@ -320,7 +477,6 @@
     return false;
   };
 
-  // -------------------- Native Auto-Update Events --------------------
   window.__onNativeUpdateEvent = function (ev) {
     if (!ev) return;
     const box = $("updateProgressBox");
@@ -328,12 +484,10 @@
     const txt = $("updateProgressText");
     const startBtn = $("startUpdateBtn");
     if (box) box.classList.remove("hidden");
-
     if (fill && typeof ev.progress === "number") {
       fill.style.width = `${Math.max(0, Math.min(100, ev.progress))}%`;
     }
     if (txt) txt.textContent = ev.message || "";
-
     if (startBtn) {
       if (ev.status === "error") {
         startBtn.disabled = false;
@@ -349,7 +503,6 @@
     }
   };
 
-  // -------------------- Version & Auto-Update --------------------
   async function loadAppMeta() {
     if (window.AndroidBridge) {
       try {
@@ -357,7 +510,6 @@
         state.installedVersionName = String(window.AndroidBridge.getAppVersionName() || state.installedVersionName);
       } catch (_) {}
     }
-
     const vText = `الإصدار ${state.installedVersionName} (Build ${state.installedVersionCode})`;
     if ($("authVersionLabel")) $("authVersionLabel").textContent = vText;
     if ($("profileVersionInfo")) $("profileVersionInfo").textContent = vText;
@@ -392,7 +544,12 @@
   }
   window.checkForAppUpdate = checkForUpdates;
 
-  // -------------------- Data Subscriptions --------------------
+  function renderSkeletons() {
+    const skel = `<div class="skeleton skeleton-card"></div><div class="skeleton skeleton-card"></div>`;
+    if ($("homeVideosList") && !state.videos.length) $("homeVideosList").innerHTML = skel;
+    if ($("allVideosList") && !state.videos.length) $("allVideosList").innerHTML = skel;
+  }
+
   function clearSubscriptions() {
     state.unsubscribers.forEach((u) => { try { u(); } catch (_) {} });
     state.unsubscribers = [];
@@ -400,6 +557,7 @@
 
   function startRealtimeListeners() {
     clearSubscriptions();
+    renderSkeletons();
 
     state.unsubscribers.push(
       state.db.collection(COL.courses).onSnapshot((snap) => {
@@ -502,7 +660,6 @@
     renderAll();
   }
 
-  // -------------------- Rendering --------------------
   function renderProfileHeader() {
     if (!state.profile) return;
     const name = state.profile.name || "مستخدم";
@@ -551,11 +708,11 @@
     $("statProgress").textContent = `${pct}%`;
   }
 
-  function videoCardHtml(v) {
+  function videoCardHtml(v, query = "") {
     const watched = Array.isArray(state.profile?.watched) && state.profile.watched.includes(v.id);
     const fav = Array.isArray(state.profile?.favorites) && state.profile.favorites.includes(v.id);
     const thumb = escapeHtml(resolveVideoThumb(v));
-    const cName = escapeHtml(courseNameById(v.courseId));
+    const cName = highlightText(courseNameById(v.courseId), query);
     return `
       <article class="video-card ${watched ? "watched" : ""}">
         <div class="video-thumb-wrap" data-play-video="${escapeHtml(v.id)}">
@@ -570,8 +727,8 @@
         </div>
         <div class="video-body">
           <span class="badge badge-accent">${cName}</span>
-          <h3 class="video-title" data-play-video="${escapeHtml(v.id)}">${escapeHtml(v.title)}</h3>
-          ${v.desc ? `<p class="video-desc">${escapeHtml(v.desc)}</p>` : ""}
+          <h3 class="video-title" data-play-video="${escapeHtml(v.id)}">${highlightText(v.title, query)}</h3>
+          ${v.desc ? `<p class="video-desc">${highlightText(v.desc, query)}</p>` : ""}
           <div class="video-actions">
             <button class="chip-action ${watched ? "active" : ""}" type="button" data-toggle-watched="${escapeHtml(v.id)}">
               ${watched ? "مُشاهد ✓" : "تحديد كمُشاهد"}
@@ -584,9 +741,10 @@
       </article>`;
   }
 
-  function bookCardHtml(b) {
+  function bookCardHtml(b, query = "") {
     const saved = Array.isArray(state.profile?.savedBooks) && state.profile.savedBooks.includes(b.id);
     const cover = escapeHtml(normalizeImageUrl(b.thumbUrl) || FALLBACK_BOOK);
+    const bm = getBookPage(b.id);
     return `
       <article class="book-card">
         <div class="book-cover-wrap" data-open-book="${escapeHtml(b.id)}">
@@ -594,10 +752,10 @@
         </div>
         <div class="book-body">
           ${b.category ? `<span class="badge badge-gold">${escapeHtml(b.category)}</span>` : ""}
-          <h3 class="book-title">${escapeHtml(b.title)}</h3>
-          ${b.meta ? `<span class="muted small">${escapeHtml(b.meta)}</span>` : ""}
+          <h3 class="book-title">${highlightText(b.title, query)}</h3>
+          ${b.meta ? `<span class="muted small">${escapeHtml(b.meta)}${bm > 1 ? ` • 🔖 ص${bm}` : ""}</span>` : (bm > 1 ? `<span class="muted small">🔖 صفحة ${bm}</span>` : "")}
           <div class="book-actions">
-            <button class="btn btn-primary btn-sm full-width" type="button" data-open-book="${escapeHtml(b.id)}">فتح / تحميل</button>
+            <button class="btn btn-primary btn-sm full-width" type="button" data-open-book="${escapeHtml(b.id)}">قراءة / تحميل</button>
             <button class="icon-btn" style="width:34px;height:34px;font-size:15px" type="button" data-toggle-book="${escapeHtml(b.id)}" title="حفظ">
               ${saved ? "★" : "☆"}
             </button>
@@ -626,11 +784,11 @@
     }
 
     $("homeVideosList").innerHTML = state.videos.length
-      ? state.videos.map(videoCardHtml).join("")
+      ? state.videos.map((v) => videoCardHtml(v)).join("")
       : `<div class="empty-state">لا توجد محاضرات مضافة بعد.</div>`;
 
     $("homeBooksGrid").innerHTML = state.books.length
-      ? state.books.map(bookCardHtml).join("")
+      ? state.books.map((b) => bookCardHtml(b)).join("")
       : `<div class="empty-state" style="grid-column:1/-1">لا توجد كتب مضافة بعد.</div>`;
   }
 
@@ -657,7 +815,8 @@
       banner.classList.add("hidden");
     }
 
-    const q = ($("videoSearchInput").value || "").trim().toLowerCase();
+    const rawQ = ($("videoSearchInput").value || "").trim();
+    const q = rawQ.toLowerCase();
     const list = state.videos.filter((v) => {
       if (state.selectedCourseId !== "all" && v.courseId !== state.selectedCourseId) return false;
       if (q && !(String(v.title || "").toLowerCase().includes(q) || String(v.desc || "").toLowerCase().includes(q) || courseNameById(v.courseId).toLowerCase().includes(q))) {
@@ -667,7 +826,7 @@
     });
 
     $("allVideosList").innerHTML = list.length
-      ? list.map(videoCardHtml).join("")
+      ? list.map((v) => videoCardHtml(v, rawQ)).join("")
       : `<div class="empty-state">لا توجد محاضرات مطابقة.</div>`;
   }
 
@@ -679,7 +838,8 @@
         ${cat === "all" ? "جميع الكتب" : escapeHtml(cat)}
       </button>`).join("");
 
-    const q = ($("bookSearchInput").value || "").trim().toLowerCase();
+    const rawQ = ($("bookSearchInput").value || "").trim();
+    const q = rawQ.toLowerCase();
     const list = state.books.filter((b) => {
       if (state.selectedBookCategory !== "all" && String(b.category || "").trim() !== state.selectedBookCategory) return false;
       if (q && !(String(b.title || "").toLowerCase().includes(q) || String(b.desc || "").toLowerCase().includes(q))) return false;
@@ -687,7 +847,7 @@
     });
 
     $("allBooksGrid").innerHTML = list.length
-      ? list.map(bookCardHtml).join("")
+      ? list.map((b) => bookCardHtml(b, rawQ)).join("")
       : `<div class="empty-state" style="grid-column:1/-1">لا توجد كتب مضافة بعد.</div>`;
   }
 
@@ -698,11 +858,11 @@
     const favBooks = state.books.filter((b) => savedBookIds.includes(b.id));
 
     $("favVideosContainer").innerHTML = favVideos.length
-      ? favVideos.map(videoCardHtml).join("")
+      ? favVideos.map((v) => videoCardHtml(v)).join("")
       : `<div class="empty-state">لم تضف أي فيديوهات للمفضلة بعد.</div>`;
 
     $("favBooksContainer").innerHTML = favBooks.length
-      ? favBooks.map(bookCardHtml).join("")
+      ? favBooks.map((b) => bookCardHtml(b)).join("")
       : `<div class="empty-state" style="grid-column:1/-1">لم تحفظ أي كتب بعد.</div>`;
   }
 
@@ -824,7 +984,6 @@
     renderAdminLists();
   }
 
-  // -------------------- Navigation --------------------
   function switchTab(tab) {
     state.activeTab = tab;
     document.querySelectorAll(".tab-panel").forEach((el) => el.classList.remove("active"));
@@ -872,7 +1031,6 @@
     sel.innerHTML = opts.join("");
   }
 
-  // -------------------- Event Bindings --------------------
   function bindEvents() {
     $("tabLoginBtn").addEventListener("click", () => {
       $("tabLoginBtn").classList.add("active");
@@ -971,7 +1129,6 @@
     $("themeToggleBtn").addEventListener("click", toggleTheme);
     $("profileThemeBtn").addEventListener("click", toggleTheme);
 
-    // Update buttons
     if ($("checkUpdateTopBtn")) $("checkUpdateTopBtn").addEventListener("click", () => checkForUpdates(true));
     if ($("profileCheckUpdateBtn")) $("profileCheckUpdateBtn").addEventListener("click", () => checkForUpdates(true));
     if ($("openUpdateModalBtn")) $("openUpdateModalBtn").addEventListener("click", () => openModal("updateModal"));
@@ -1244,7 +1401,6 @@
       if (cb) await cb();
     });
 
-    // Global delegated clicks
     document.addEventListener("click", async (e) => {
       const closeTarget = e.target.closest("[data-close]");
       if (closeTarget) {
@@ -1280,7 +1436,6 @@
         return;
       }
 
-      // فتح الفيديو في المشغّل المدمج مباشرةً
       const playVideo = e.target.closest("[data-play-video]");
       if (playVideo) {
         const v = state.videos.find((x) => x.id === playVideo.dataset.playVideo);
@@ -1306,7 +1461,7 @@
       const openBook = e.target.closest("[data-open-book]");
       if (openBook) {
         const b = state.books.find((x) => x.id === openBook.dataset.openBook);
-        if (b) openExternalLink(b.url);
+        if (b) openBuiltInPdfReader(b);
         return;
       }
 
@@ -1443,11 +1598,11 @@
     });
   }
 
-  // -------------------- Initialization --------------------
   async function init() {
     applyTheme(localStorage.getItem("ht_theme") || "dark");
     bindEvents();
     await loadAppMeta();
+    loadTranscriptsOfflineFirst();
 
     const loadingFailSafe = setTimeout(() => {
       if ($("loadingScreen")) $("loadingScreen").classList.add("hidden");
@@ -1515,187 +1670,4 @@
   }
 
   document.addEventListener("DOMContentLoaded", init);
-})();
-/* === البحث الذكي في نصوص الفيديوهات (Transcripts Search v1.0) === */
-(function () {
-  "use strict";
-
-  const TRANSCRIPTS_URL =
-    "https://raw.githubusercontent.com/af1614891-commits/dr-haytham-talat-app/main/transcripts.json";
-
-  let cachedChunks = null;
-  let isLoading = false;
-
-  function normalizeAr(str) {
-    return String(str || "")
-      .toLowerCase()
-      .replace(/[\u064B-\u065F\u0670]/g, "") // إزالة التشكيل
-      .replace(/[أإآ]/g, "ا")
-      .replace(/ة/g, "ه")
-      .replace(/ى/g, "ي")
-      .replace(/\s+/g, " ")
-      .trim();
-  }
-
-  function escapeHtmlLocal(s) {
-    return String(s || "")
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
-  }
-
-  function openVideoAtSecond(title, videoId, startSec) {
-    const sec = Math.max(0, Math.floor(Number(startSec) || 0));
-    const player = document.getElementById("htPlayerModal");
-    if (player && typeof window.htOpenVideoPlayer === "function") {
-      window.htOpenVideoPlayer(title || "مشاهدة المحاضرة", videoId);
-      const iframe = document.getElementById("htPlayerIframe");
-      if (iframe) {
-        iframe.src = `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&rel=0&playsinline=1&start=${sec}`;
-      }
-      return;
-    }
-    const url = `https://www.youtube.com/watch?v=${videoId}&t=${sec}s`;
-    if (window.AndroidBridge && typeof window.AndroidBridge.openExternal === "function") {
-      window.AndroidBridge.openExternal(url);
-    } else {
-      window.open(url, "_blank", "noopener");
-    }
-  }
-
-  async function loadTranscripts() {
-    if (cachedChunks) return cachedChunks;
-    if (isLoading) return [];
-    isLoading = true;
-    try {
-      const res = await fetch(`${TRANSCRIPTS_URL}?t=${Date.now()}`, { cache: "no-store" });
-      if (!res.ok) throw new Error("HTTP " + res.status);
-      const data = await res.json();
-      cachedChunks = Array.isArray(data) ? data : [];
-      return cachedChunks;
-    } catch (e) {
-      return null;
-    } finally {
-      isLoading = false;
-    }
-  }
-
-  function findVideoTitle(videoId) {
-    const videos = (window.state && Array.isArray(window.state.videos)) ? window.state.videos : [];
-    const found = videos.find((v) => String(v.url || "").includes(videoId) || v.videoId === videoId);
-    return found ? found.title : `فيديو (${videoId})`;
-  }
-
-  function injectSearchBox() {
-    if (document.getElementById("htAiSearchCard")) return;
-    const target = document.getElementById("tab-courses") || document.getElementById("allVideosList")?.parentElement;
-    if (!target) return;
-
-    const card = document.createElement("div");
-    card.id = "htAiSearchCard";
-    card.style.cssText =
-      "margin:12px 0 16px;padding:14px;border-radius:16px;background:rgba(15,118,110,0.12);border:1px solid rgba(16,185,129,0.28);";
-    card.innerHTML = `
-      <div style="font-weight:700;font-size:15px;margin-bottom:8px;display:flex;align-items:center;gap:6px;">
-        <span>🔍</span>
-        <span>البحث الذكي داخل كلام الفيديوهات (الشبهات)</span>
-      </div>
-      <div style="display:flex;gap:8px;">
-        <input id="htAiSearchInput" type="search" placeholder="اكتب سؤالك أو اسم الشبهة..."
-          style="flex:1;padding:10px 12px;border-radius:12px;border:1px solid rgba(148,163,184,0.35);background:rgba(15,23,42,0.55);color:#f8fafc;font-size:14px;outline:none;" />
-        <button id="htAiSearchBtn" type="button" class="btn btn-primary btn-sm" style="white-space:nowrap;padding:0 14px;">بحث</button>
-      </div>
-      <div id="htAiSearchResults" style="margin-top:10px;display:flex;flex-direction:column;gap:8px;"></div>
-    `;
-    target.insertBefore(card, target.firstChild);
-
-    const input = card.querySelector("#htAiSearchInput");
-    const btn = card.querySelector("#htAiSearchBtn");
-    const resultsBox = card.querySelector("#htAiSearchResults");
-
-    async function runSearch() {
-      const rawQ = (input.value || "").trim();
-      if (!rawQ) {
-        resultsBox.innerHTML = "";
-        return;
-      }
-      resultsBox.innerHTML = `<div style="font-size:13px;opacity:0.85;">جاري البحث في نصوص الفيديوهات...</div>`;
-      const chunks = await loadTranscripts();
-      if (chunks === null) {
-        resultsBox.innerHTML = `<div style="font-size:13px;color:#f87171;">تعذر تحميل ملف transcripts.json، تحقق من الإنترنت.</div>`;
-        return;
-      }
-      if (!chunks.length) {
-        resultsBox.innerHTML = `<div style="font-size:13px;opacity:0.85;">ملف transcripts.json فارغ حالياً.</div>`;
-        return;
-      }
-
-      const normQ = normalizeAr(rawQ);
-      const terms = normQ.split(" ").filter((w) => w.length >= 2);
-      const scored = [];
-
-      for (const ch of chunks) {
-        const normText = normalizeAr(ch.text);
-        if (!normText) continue;
-        let score = 0;
-        if (normText.includes(normQ)) score += 10;
-        for (const t of terms) {
-          if (normText.includes(t)) score += 2;
-        }
-        if (score > 0) scored.push({ ch, score });
-      }
-
-      scored.sort((a, b) => b.score - a.score);
-      const top = scored.slice(0, 5);
-
-      if (!top.length) {
-        resultsBox.innerHTML = `<div style="font-size:13px;opacity:0.85;">لم أجد نتيجة مطابقة لـ "${escapeHtmlLocal(rawQ)}". جرّب كلمات أبسط.</div>`;
-        return;
-      }
-
-      resultsBox.innerHTML = top
-        .map(({ ch }) => {
-          const title = findVideoTitle(ch.videoId);
-          const snippet = String(ch.text || "").slice(0, 180) + (String(ch.text || "").length > 180 ? "..." : "");
-          return `
-            <div style="padding:10px 12px;border-radius:12px;background:rgba(15,23,42,0.55);border:1px solid rgba(148,163,184,0.2);">
-              <div style="font-weight:700;font-size:13.5px;margin-bottom:4px;">${escapeHtmlLocal(title)}</div>
-              <div style="font-size:12.5px;opacity:0.85;line-height:1.5;margin-bottom:8px;">${escapeHtmlLocal(snippet)}</div>
-              <button type="button" class="btn btn-primary btn-sm"
-                data-ai-play="${escapeHtmlLocal(ch.videoId)}"
-                data-ai-start="${Number(ch.start) || 0}"
-                data-ai-title="${escapeHtmlLocal(title)}">
-                ▶ شغّل من الدقيقة ${escapeHtmlLocal(ch.timestamp || "00:00")}
-              </button>
-            </div>
-          `;
-        })
-        .join("");
-
-      resultsBox.querySelectorAll("[data-ai-play]").forEach((playBtn) => {
-        playBtn.onclick = () => {
-          openVideoAtSecond(
-            playBtn.dataset.aiTitle,
-            playBtn.dataset.aiPlay,
-            playBtn.dataset.aiStart
-          );
-        };
-      });
-    }
-
-    btn.addEventListener("click", runSearch);
-    input.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") {
-        e.preventDefault();
-        runSearch();
-      }
-    });
-  }
-
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", injectSearchBox);
-  } else {
-    injectSearchBox();
-  }
 })();
