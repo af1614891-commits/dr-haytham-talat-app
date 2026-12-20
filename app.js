@@ -35,9 +35,9 @@
   );
 
   const state = {
-    appMeta: { repo: "af1614891-commits/dr-haytham-talat-app", releaseJsonUrl: REMOTE_VERSION_URL, versionName: "1.0.25", versionCode: 26 },
-    installedVersionCode: 26,
-    installedVersionName: "1.0.25",
+    appMeta: { repo: "af1614891-commits/dr-haytham-talat-app", releaseJsonUrl: REMOTE_VERSION_URL, versionName: "1.0.26", versionCode: 27 },
+    installedVersionCode: 27,
+    installedVersionName: "1.0.26",
     latestRelease: null,
     firebaseReady: false,
     auth: null,
@@ -101,44 +101,51 @@
   }
 
   async function loadTranscriptsOfflineFirst() {
+    if (Array.isArray(state.transcripts) && state.transcripts.length > 0) return state.transcripts;
+
+    let cached = null;
     try {
       const db = await openCacheDB();
       const tx = db.transaction(STORE_NAME, "readonly");
-      const cached = await new Promise((resolve) => {
+      cached = await new Promise((resolve) => {
         const req = tx.objectStore(STORE_NAME).get("transcripts");
         req.onsuccess = () => resolve(req.result || null);
         req.onerror = () => resolve(null);
       });
-      if (Array.isArray(cached) && cached.length) {
+      if (Array.isArray(cached) && cached.length > 0) {
         state.transcripts = cached;
+        return cached;
       }
-
-      (async () => {
-        try {
-          let res = await fetch(TRANSCRIPTS_URL, { cache: "no-cache" });
-          if (!res.ok) res = await fetch(TRANSCRIPTS_FALLBACK_URL, { cache: "no-cache" });
-          return res;
-        } catch (_) {
-          return fetch(TRANSCRIPTS_FALLBACK_URL, { cache: "no-cache" });
-        }
-      })()
-        .then(async (res) => {
-          if (!res.ok) return;
-          const freshEtag = res.headers.get("ETag") || res.headers.get("Last-Modified") || "";
-          const oldEtag = localStorage.getItem("ht_transcripts_etag") || "";
-          if (!cached || (freshEtag && freshEtag !== oldEtag)) {
-            const freshData = await res.json();
-            if (Array.isArray(freshData)) {
-              state.transcripts = freshData;
-              const wtx = db.transaction(STORE_NAME, "readwrite");
-              wtx.objectStore(STORE_NAME).put(freshData, "transcripts");
-              if (freshEtag) localStorage.setItem("ht_transcripts_etag", freshEtag);
-              if (cached) showToast("تم تحديث نصوص البحث في الخلفية ✓");
-            }
-          }
-        })
-        .catch(() => {});
     } catch (_) {}
+
+    const tryFetch = async (url) => {
+      const res = await fetch(url, { cache: "no-store" });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const data = await res.json();
+      if (!Array.isArray(data) || !data.length) throw new Error("Empty transcripts");
+      return data;
+    };
+
+    const urls = [
+      TRANSCRIPTS_FALLBACK_URL,
+      "transcripts_full (1) (1).json",
+      TRANSCRIPTS_URL,
+      "https://raw.githubusercontent.com/af1614891-commits/dr-haytham-talat-app/main/transcripts.json"
+    ];
+
+    for (const u of urls) {
+      try {
+        const freshData = await tryFetch(u);
+        state.transcripts = freshData;
+        try {
+          const db = await openCacheDB();
+          const wtx = db.transaction(STORE_NAME, "readwrite");
+          wtx.objectStore(STORE_NAME).put(freshData, "transcripts");
+        } catch (_) {}
+        return freshData;
+      } catch (_) {}
+    }
+    return state.transcripts || [];
   }
 
   function getBookPage(bookId) {
@@ -1687,7 +1694,7 @@
   document.addEventListener("DOMContentLoaded", init);
 
 
-  /* === v1.0.25 Floating Smart Assistant (Timestamp Search + First-Time Popup) === */
+  /* === v1.0.26 Draggable Floating Smart Assistant (Custom Icon + Timestamp Search) === */
   function formatSecondsToTs(sec) {
     const s = Math.max(0, Math.floor(Number(sec) || 0));
     const h = Math.floor(s / 3600);
@@ -1717,7 +1724,6 @@
   function initFloatingSmartAssistant() {
     if (document.getElementById("htSmartFabWrap")) return;
 
-    // Floating Circle + First-time tooltip bubble
     const wrap = document.createElement("div");
     wrap.id = "htSmartFabWrap";
     wrap.className = "ht-smart-fab-wrap";
@@ -1725,20 +1731,93 @@
       <div id="htSmartWelcomeBubble" class="ht-smart-welcome-bubble hidden" role="dialog" aria-label="ترحيب بالمساعد الذكي">
         <button type="button" id="htSmartBubbleClose" class="ht-smart-bubble-close" aria-label="إغلاق">×</button>
         <div class="ht-smart-bubble-title">✨ المساعد الذكي</div>
-        <p class="ht-smart-bubble-text">ابحث عن أي شبهة أو فكرة، وهجيب لك الفيديو اللي الدكتور رد فيها عليها <strong>بالثانية بالظبط</strong>!</p>
+        <p class="ht-smart-bubble-text">ابحث عن أي شبهة أو فكرة، وهجيب لك الفيديو اللي الدكتور رد فيها عليها <strong>بالثانية بالظبط</strong>! (ويمكنك سحب الدائرة لأي مكان في الشاشة)</p>
         <button type="button" id="htSmartBubbleTry" class="ht-smart-bubble-cta">جرّب البحث الآن</button>
       </div>
-      <button type="button" id="htSmartFabBtn" class="ht-smart-fab-btn" aria-label="فتح المساعد الذكي">
+      <button type="button" id="htSmartFabBtn" class="ht-smart-fab-btn" aria-label="فتح المساعد الذكي" title="اسحب لتحريك المساعد أو اضغط للبحث">
         <span class="ht-smart-fab-pulse"></span>
-        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M12 2a7 7 0 0 1 7 7c0 2.38-1.19 4.47-3 5.74V17a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2v-2.26C6.19 13.47 5 11.38 5 9a7 7 0 0 1 7-7z"/>
-          <path d="M9 21h6"/>
-          <circle cx="9.5" cy="9.5" r="1" fill="currentColor"/>
-          <circle cx="14.5" cy="9.5" r="1" fill="currentColor"/>
+        <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
+          <defs>
+            <linearGradient id="htAiGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#fef3c7"/>
+              <stop offset="100%" stop-color="#ffffff"/>
+            </linearGradient>
+          </defs>
+          <path d="M16 3.5l2.1 6.4L24.5 12l-6.4 2.1L16 20.5l-2.1-6.4L7.5 12l6.4-2.1L16 3.5z" fill="url(#htAiGrad)"/>
+          <circle cx="24.2" cy="7.4" r="1.8" fill="#fef08a"/>
+          <path d="M9.2 21.8l.9 2.4 2.4.9-2.4.9-.9 2.4-.9-2.4-2.4-.9 2.4-.9.9-2.4z" fill="#d1fae5"/>
+          <circle cx="23.5" cy="23" r="3.4" fill="none" stroke="#fef3c7" stroke-width="2"/>
+          <line x1="26" y1="25.5" x2="28.5" y2="28" stroke="#fef3c7" stroke-width="2" stroke-linecap="round"/>
         </svg>
       </button>
     `;
     document.body.appendChild(wrap);
+
+    // Restore saved position if any
+    const posKey = "ht_smart_fab_pos_v1";
+    const clampPos = (x, y) => {
+      const btnSize = 60;
+      const maxX = Math.max(8, window.innerWidth - btnSize - 8);
+      const maxY = Math.max(8, window.innerHeight - btnSize - 12);
+      return { x: Math.min(maxX, Math.max(8, x)), y: Math.min(maxY, Math.max(8, y)) };
+    };
+    const applyPos = (x, y) => {
+      const p = clampPos(x, y);
+      wrap.style.left = p.x + "px";
+      wrap.style.top = p.y + "px";
+      wrap.style.bottom = "auto";
+      wrap.style.right = "auto";
+    };
+    try {
+      const saved = JSON.parse(localStorage.getItem(posKey) || "null");
+      if (saved && typeof saved.x === "number" && typeof saved.y === "number") {
+        applyPos(saved.x, saved.y);
+      }
+    } catch (_) {}
+
+    // Drag & Drop (pointer events cover both touch and mouse)
+    const fabBtn = $("htSmartFabBtn");
+    let isDragging = false;
+    let moved = false;
+    let startX = 0, startY = 0, origLeft = 0, origTop = 0;
+
+    const onDown = (e) => {
+      if (e.button !== undefined && e.button !== 0) return;
+      isDragging = true;
+      moved = false;
+      const pt = e.touches ? e.touches[0] : e;
+      const rect = wrap.getBoundingClientRect();
+      origLeft = rect.left;
+      origTop = rect.top;
+      startX = pt.clientX;
+      startY = pt.clientY;
+      wrap.classList.add("dragging");
+    };
+    const onMove = (e) => {
+      if (!isDragging) return;
+      const pt = e.touches ? e.touches[0] : e;
+      const dx = pt.clientX - startX;
+      const dy = pt.clientY - startY;
+      if (Math.abs(dx) > 5 || Math.abs(dy) > 5) moved = true;
+      if (moved) {
+        applyPos(origLeft + dx, origTop + dy);
+        if (e.cancelable) e.preventDefault();
+      }
+    };
+    const onUp = () => {
+      if (!isDragging) return;
+      isDragging = false;
+      wrap.classList.remove("dragging");
+      if (moved) {
+        const rect = wrap.getBoundingClientRect();
+        try { localStorage.setItem(posKey, JSON.stringify({ x: Math.round(rect.left), y: Math.round(rect.top) })); } catch (_) {}
+      }
+    };
+
+    fabBtn.addEventListener("pointerdown", onDown);
+    window.addEventListener("pointermove", onMove, { passive: false });
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
 
     // Assistant Search Modal
     const modal = document.createElement("div");
@@ -1775,7 +1854,10 @@
     };
     const closeSmart = () => modal.classList.add("hidden");
 
-    $("htSmartFabBtn").addEventListener("click", openSmart);
+    fabBtn.addEventListener("click", (e) => {
+      if (moved) { e.preventDefault(); e.stopPropagation(); moved = false; return; }
+      openSmart();
+    });
     $("htSmartBubbleTry").addEventListener("click", openSmart);
     $("htSmartBubbleClose").addEventListener("click", () => {
       bubble.classList.add("hidden");
@@ -1784,7 +1866,6 @@
     $("htSmartModalClose").addEventListener("click", closeSmart);
     $("htSmartModalBackdrop").addEventListener("click", closeSmart);
 
-    // Show welcome popup once for first-time users
     if (!localStorage.getItem("ht_smart_assistant_seen_v1")) {
       setTimeout(() => {
         if (bubble && modal.classList.contains("hidden")) {
@@ -1806,7 +1887,6 @@
         return;
       }
 
-      // Show Skeleton Loading while searching / loading transcripts
       resultsEl.innerHTML = `
         <div class="skeleton ht-smart-skel"></div>
         <div class="skeleton ht-smart-skel"></div>
@@ -1821,7 +1901,7 @@
       const data = Array.isArray(state.transcripts) ? state.transcripts : [];
       if (!data.length) {
         status.textContent = "";
-        resultsEl.innerHTML = `<div class="ht-smart-empty">تعذر تحميل ملف التفريغات حالياً، تأكد من الاتصال بالإنترنت.</div>`;
+        resultsEl.innerHTML = `<div class="ht-smart-empty">تعذر تحميل ملف التفريغات حالياً، تأكد من الاتصال بالإنترنت أو وجود الملف في المستودع.</div>`;
         return;
       }
 

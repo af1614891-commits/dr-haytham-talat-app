@@ -14,7 +14,7 @@
 
   <!-- Loading Overlay (auto-dismissed with hard timeout so it never hangs) -->
   <div id="loadingScreen" class="loading-screen">
-    <div class="loading-brand">
+    <div class="loading-brand" style="width:100%;max-width:420px;padding:0 20px;">
       <div class="brand-emblem">
         <svg viewBox="0 0 64 64" width="44" height="44" aria-hidden="true">
           <path d="M32 42 L32 18 L12 13 L10 37 Z" fill="#f1f5f9"/>
@@ -26,8 +26,18 @@
       </div>
       <h1>مكتبة د. هيثم طلعت</h1>
       <p>المحاضرات والدورات والكتب في مكان واحد</p>
-      <div class="spinner"></div>
+      <div class="ht-calm-skeleton-wrap" aria-hidden="true">
+        <div class="skeleton ht-skel-line" style="width:70%;height:14px;margin:14px auto 18px;"></div>
+        <div class="skeleton ht-skel-card"></div>
+        <div class="skeleton ht-skel-row">
+          <div class="skeleton ht-skel-pill"></div>
+          <div class="skeleton ht-skel-pill"></div>
+          <div class="skeleton ht-skel-pill"></div>
+        </div>
+        <div class="skeleton ht-skel-card" style="height:68px;"></div>
+      </div>
     </div>
+  </div>
   </div>
 
   <!-- Firebase Missing Setup Screen -->

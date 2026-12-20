@@ -1,10 +1,10 @@
 {
   "appName": "مكتبة د. هيثم طلعت",
   "applicationId": "com.drhaithamtalaat.academy",
-  "versionName": "1.0.25",
-  "versionCode": 26,
+  "versionName": "1.0.26",
+  "versionCode": 27,
   "forceUpdate": false,
-  "changelog": "إضافة المساعد الذكي كدائرة عائمة مع رسالة ترحيب لأول مرة، تفعيل البحث داخل التفريغات بالثانية مع تشغيل الفيديو من نفس الثانية، تفعيل واجهة Skeleton Loading، وإصلاح التحديث التلقائي.",
-  "apkUrl": "https://github.com/af1614891-commits/dr-haytham-talat-app/releases/download/v1.0.25/app-debug.apk",
-  "downloadUrl": "https://github.com/af1614891-commits/dr-haytham-talat-app/releases/download/v1.0.25/app-debug.apk"
+  "changelog": "تفعيل واجهة التحميل الهادئة Skeleton Loading، جعل أيقونة المساعد الذكي قابلة للسحب في أي مكان بالشاشة مع تصميم أيقونة محسّن، إصلاح تحميل التفريغات للبحث بالثانية، وضبط التحديث التلقائي.",
+  "apkUrl": "https://github.com/af1614891-commits/dr-haytham-talat-app/releases/download/v1.0.26/app-debug.apk",
+  "downloadUrl": "https://github.com/af1614891-commits/dr-haytham-talat-app/releases/download/v1.0.26/app-debug.apk"
 }
