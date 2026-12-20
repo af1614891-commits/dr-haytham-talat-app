@@ -4,7 +4,7 @@
   "versionName": "1.0.25",
   "versionCode": 26,
   "forceUpdate": false,
-  "changelog": "إضافة تمييز الكلمة في البحث، قارئ PDF مدمج مع العلامة المرجعية، وضع عدم الاتصال والتحديث الصامت للنصوص، دعم Media Session للتشغيل في الخلفية، وواجهة Skeleton Loading.",
+  "changelog": "إضافة المساعد الذكي كدائرة عائمة مع رسالة ترحيب لأول مرة، تفعيل البحث داخل التفريغات بالثانية مع تشغيل الفيديو من نفس الثانية، تفعيل واجهة Skeleton Loading، وإصلاح التحديث التلقائي.",
   "apkUrl": "https://github.com/af1614891-commits/dr-haytham-talat-app/releases/download/v1.0.25/app-debug.apk",
   "downloadUrl": "https://github.com/af1614891-commits/dr-haytham-talat-app/releases/download/v1.0.25/app-debug.apk"
 }

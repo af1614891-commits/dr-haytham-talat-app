@@ -11,7 +11,8 @@
   };
 
   const REMOTE_VERSION_URL = "https://raw.githubusercontent.com/af1614891-commits/dr-haytham-talat-app/main/version.json";
-  const TRANSCRIPTS_URL = "https://raw.githubusercontent.com/af1614891-commits/dr-haytham-talat-app/main/transcripts.json";
+  const TRANSCRIPTS_URL = "https://raw.githubusercontent.com/af1614891-commits/dr-haytham-talat-app/main/transcripts_full%20(1)%20(1).json";
+  const TRANSCRIPTS_FALLBACK_URL = "./transcripts_full (1) (1).json";
   const AUDIO_MODE_KEY = "ht_audio_only_mode_v1";
 
   const FALLBACK_THUMB = "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(
@@ -112,7 +113,15 @@
         state.transcripts = cached;
       }
 
-      fetch(TRANSCRIPTS_URL, { cache: "no-cache" })
+      (async () => {
+        try {
+          let res = await fetch(TRANSCRIPTS_URL, { cache: "no-cache" });
+          if (!res.ok) res = await fetch(TRANSCRIPTS_FALLBACK_URL, { cache: "no-cache" });
+          return res;
+        } catch (_) {
+          return fetch(TRANSCRIPTS_FALLBACK_URL, { cache: "no-cache" });
+        }
+      })()
         .then(async (res) => {
           if (!res.ok) return;
           const freshEtag = res.headers.get("ETag") || res.headers.get("Last-Modified") || "";
@@ -350,9 +359,10 @@
     return modal;
   }
 
-  function openBuiltInVideoPlayer(title, urlOrId) {
+  function openBuiltInVideoPlayer(title, urlOrId, startSeconds) {
     const vid = extractYouTubeId(urlOrId);
-    const fullUrl = vid ? `https://www.youtube.com/watch?v=${vid}` : safeUrl(urlOrId);
+    const _s = parseInt(startSeconds, 10) || 0;
+    const fullUrl = vid ? `https://www.youtube.com/watch?v=${vid}${_s > 0 ? "&t=" + _s + "s" : ""}` : safeUrl(urlOrId);
     if (!vid) {
       if (fullUrl) openExternalLink(fullUrl);
       else showToast("رابط الفيديو غير صالح", true);
@@ -362,7 +372,9 @@
     const modal = ensurePlayerModal();
     modal.dataset.ytUrl = fullUrl;
     modal.querySelector("#htPlayerTitle").textContent = title || "مشاهدة المحاضرة";
-    modal.querySelector("#htPlayerIframe").src = `https://www.youtube-nocookie.com/embed/${vid}?autoplay=1&rel=0&playsinline=1`;
+    const startSec = parseInt(startSeconds, 10) || 0;
+    const startParam = startSec > 0 ? `&start=${startSec}` : "";
+    modal.querySelector("#htPlayerIframe").src = `https://www.youtube-nocookie.com/embed/${vid}?autoplay=1&rel=0&playsinline=1${startParam}`;
     updateMediaSession(title, vid);
 
     const audioOn = isAudioMode();
@@ -525,7 +537,10 @@
       const remoteName = String(remote.versionName || remoteCode || "");
       const remoteApk = String(remote.apkUrl || remote.downloadUrl || "").trim();
 
-      if (remoteCode > state.installedVersionCode) {
+      const localCode = (window.AndroidBridge && typeof window.AndroidBridge.getVersionCode === "function")
+        ? Number(window.AndroidBridge.getVersionCode()) || state.installedVersionCode
+        : state.installedVersionCode;
+      if (remoteCode > localCode) {
         state.latestRelease = Object.assign({}, remote, { apkUrl: remoteApk });
         if ($("updateBannerVer")) $("updateBannerVer").textContent = `v${remoteName}`;
         if ($("updateBanner")) $("updateBanner").classList.remove("hidden");
@@ -1670,4 +1685,217 @@
   }
 
   document.addEventListener("DOMContentLoaded", init);
+
+
+  /* === v1.0.25 Floating Smart Assistant (Timestamp Search + First-Time Popup) === */
+  function formatSecondsToTs(sec) {
+    const s = Math.max(0, Math.floor(Number(sec) || 0));
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const r = s % 60;
+    const mm = String(m).padStart(2, "0");
+    const rr = String(r).padStart(2, "0");
+    return h > 0 ? `${h}:${mm}:${rr}` : `${mm}:${rr}`;
+  }
+
+  function normalizeAr(str) {
+    return String(str || "")
+      .toLowerCase()
+      .replace(/[\u064B-\u065F\u0670]/g, "")
+      .replace(/[أإآ]/g, "ا")
+      .replace(/ة/g, "ه")
+      .replace(/ى/g, "ي")
+      .trim();
+  }
+
+  function getVideoTitleById(videoId) {
+    if (!videoId) return "محاضرة للدكتور هيثم طلعت";
+    const found = (state.videos || []).find((v) => extractYouTubeId(v.url || v.videoUrl || v.id || "") === videoId);
+    return found ? (found.title || "محاضرة للدكتور هيثم طلعت") : "محاضرة للدكتور هيثم طلعت";
+  }
+
+  function initFloatingSmartAssistant() {
+    if (document.getElementById("htSmartFabWrap")) return;
+
+    // Floating Circle + First-time tooltip bubble
+    const wrap = document.createElement("div");
+    wrap.id = "htSmartFabWrap";
+    wrap.className = "ht-smart-fab-wrap";
+    wrap.innerHTML = `
+      <div id="htSmartWelcomeBubble" class="ht-smart-welcome-bubble hidden" role="dialog" aria-label="ترحيب بالمساعد الذكي">
+        <button type="button" id="htSmartBubbleClose" class="ht-smart-bubble-close" aria-label="إغلاق">×</button>
+        <div class="ht-smart-bubble-title">✨ المساعد الذكي</div>
+        <p class="ht-smart-bubble-text">ابحث عن أي شبهة أو فكرة، وهجيب لك الفيديو اللي الدكتور رد فيها عليها <strong>بالثانية بالظبط</strong>!</p>
+        <button type="button" id="htSmartBubbleTry" class="ht-smart-bubble-cta">جرّب البحث الآن</button>
+      </div>
+      <button type="button" id="htSmartFabBtn" class="ht-smart-fab-btn" aria-label="فتح المساعد الذكي">
+        <span class="ht-smart-fab-pulse"></span>
+        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2a7 7 0 0 1 7 7c0 2.38-1.19 4.47-3 5.74V17a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2v-2.26C6.19 13.47 5 11.38 5 9a7 7 0 0 1 7-7z"/>
+          <path d="M9 21h6"/>
+          <circle cx="9.5" cy="9.5" r="1" fill="currentColor"/>
+          <circle cx="14.5" cy="9.5" r="1" fill="currentColor"/>
+        </svg>
+      </button>
+    `;
+    document.body.appendChild(wrap);
+
+    // Assistant Search Modal
+    const modal = document.createElement("div");
+    modal.id = "htSmartModal";
+    modal.className = "ht-smart-modal hidden";
+    modal.innerHTML = `
+      <div class="ht-smart-modal-backdrop" id="htSmartModalBackdrop"></div>
+      <div class="ht-smart-modal-sheet">
+        <div class="ht-smart-modal-head">
+          <div>
+            <h3>✨ المساعد الذكي (البحث بالثانية)</h3>
+            <p class="ht-smart-sub">ابحث داخل تفريغات المحاضرات وانتقل لنفس الثانية مباشرة</p>
+          </div>
+          <button type="button" id="htSmartModalClose" class="ht-smart-close-btn">×</button>
+        </div>
+        <div class="ht-smart-search-row">
+          <input type="search" id="htSmartSearchInput" class="ht-smart-input" placeholder="مثال: التطور، البخاري، الحرية، الإلحاد..." autocomplete="off" />
+          <button type="button" id="htSmartSearchBtn" class="ht-smart-go-btn">بحث</button>
+        </div>
+        <div id="htSmartStatus" class="ht-smart-status"></div>
+        <div id="htSmartResults" class="ht-smart-results">
+          <div class="ht-smart-empty">اكتب كلمة أو شبهة وسأظهر لك المقاطع التي ذُكرت فيها مع الدقيقة والثانية.</div>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+
+    const bubble = $("htSmartWelcomeBubble");
+    const openSmart = () => {
+      modal.classList.remove("hidden");
+      if (bubble) bubble.classList.add("hidden");
+      localStorage.setItem("ht_smart_assistant_seen_v1", "1");
+      setTimeout(() => { const inp = $("htSmartSearchInput"); if (inp) inp.focus(); }, 150);
+    };
+    const closeSmart = () => modal.classList.add("hidden");
+
+    $("htSmartFabBtn").addEventListener("click", openSmart);
+    $("htSmartBubbleTry").addEventListener("click", openSmart);
+    $("htSmartBubbleClose").addEventListener("click", () => {
+      bubble.classList.add("hidden");
+      localStorage.setItem("ht_smart_assistant_seen_v1", "1");
+    });
+    $("htSmartModalClose").addEventListener("click", closeSmart);
+    $("htSmartModalBackdrop").addEventListener("click", closeSmart);
+
+    // Show welcome popup once for first-time users
+    if (!localStorage.getItem("ht_smart_assistant_seen_v1")) {
+      setTimeout(() => {
+        if (bubble && modal.classList.contains("hidden")) {
+          bubble.classList.remove("hidden");
+        }
+      }, 2200);
+    }
+
+    async function runSmartSearch() {
+      const inp = $("htSmartSearchInput");
+      const status = $("htSmartStatus");
+      const resultsEl = $("htSmartResults");
+      const qRaw = (inp.value || "").trim();
+      const qNorm = normalizeAr(qRaw);
+
+      if (qNorm.length < 2) {
+        resultsEl.innerHTML = `<div class="ht-smart-empty">اكتب كلمتين أو حرفين على الأقل للبحث.</div>`;
+        status.textContent = "";
+        return;
+      }
+
+      // Show Skeleton Loading while searching / loading transcripts
+      resultsEl.innerHTML = `
+        <div class="skeleton ht-smart-skel"></div>
+        <div class="skeleton ht-smart-skel"></div>
+        <div class="skeleton ht-smart-skel"></div>
+      `;
+
+      if (!Array.isArray(state.transcripts) || !state.transcripts.length) {
+        status.textContent = "جاري تحميل قاعدة التفريغات...";
+        await loadTranscriptsOfflineFirst();
+      }
+
+      const data = Array.isArray(state.transcripts) ? state.transcripts : [];
+      if (!data.length) {
+        status.textContent = "";
+        resultsEl.innerHTML = `<div class="ht-smart-empty">تعذر تحميل ملف التفريغات حالياً، تأكد من الاتصال بالإنترنت.</div>`;
+        return;
+      }
+
+      const tokens = qNorm.split(/\s+/).filter(Boolean);
+      const matches = [];
+      for (let i = 0; i < data.length; i++) {
+        const item = data[i];
+        const tNorm = normalizeAr(item.text || "");
+        if (!tNorm) continue;
+        if (tokens.every((tk) => tNorm.includes(tk))) {
+          matches.push(item);
+          if (matches.length >= 40) break;
+        }
+      }
+
+      if (!matches.length) {
+        status.textContent = `0 نتيجة للبحث عن "${qRaw}"`;
+        resultsEl.innerHTML = `<div class="ht-smart-empty">لم يتم العثور على مطابقات دقيقة. جرّب كلمات أقصر أو مختلفة.</div>`;
+        return;
+      }
+
+      status.textContent = `تم العثور على ${matches.length} مقطع${matches.length === 40 ? "+" : ""} (مرتبطة بالثانية)`;
+      resultsEl.innerHTML = matches.map((m) => {
+        const vid = String(m.videoId || "");
+        const startSec = parseInt(m.start, 10) || 0;
+        const ts = m.timestamp || formatSecondsToTs(startSec);
+        const title = getVideoTitleById(vid);
+        const snippet = String(m.text || "").slice(0, 220);
+        const safeQ = qRaw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        const hlSnippet = escapeHtml(snippet).replace(
+          new RegExp(`(${safeQ})`, "gi"),
+          '<mark class="search-hl">$1</mark>'
+        );
+        return `
+          <div class="ht-smart-result-card">
+            <div class="ht-smart-res-top">
+              <span class="ht-smart-ts-badge">⏱ ${escapeHtml(ts)}</span>
+              <span class="ht-smart-vid-title">${escapeHtml(title)}</span>
+            </div>
+            <p class="ht-smart-res-snippet">...${hlSnippet}...</p>
+            <div class="ht-smart-res-actions">
+              <button type="button" class="ht-smart-play-btn" data-smart-vid="${escapeHtml(vid)}" data-smart-start="${startSec}" data-smart-title="${escapeHtml(title)}">
+                ▶ تشغيل من الثانية ${escapeHtml(ts)}
+              </button>
+              ${vid ? `<a class="ht-smart-yt-link" href="https://www.youtube.com/watch?v=${encodeURIComponent(vid)}&t=${startSec}s" target="_blank" rel="noopener">يوتيوب ↗</a>` : ""}
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      resultsEl.querySelectorAll("[data-smart-vid]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const vid = btn.getAttribute("data-smart-vid");
+          const start = parseInt(btn.getAttribute("data-smart-start"), 10) || 0;
+          const title = btn.getAttribute("data-smart-title") || "محاضرة للدكتور هيثم طلعت";
+          closeSmart();
+          openBuiltInVideoPlayer(title, vid, start);
+        });
+      });
+    }
+
+    $("htSmartSearchBtn").addEventListener("click", runSmartSearch);
+    $("htSmartSearchInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        runSmartSearch();
+      }
+    });
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initFloatingSmartAssistant);
+  } else {
+    setTimeout(initFloatingSmartAssistant, 200);
+  }
+
 })();
