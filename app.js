@@ -174,9 +174,9 @@
 ];
 
   const state = {
-    appMeta: { repo: "af1614891-commits/dr-haytham-talat-app", releaseJsonUrl: REMOTE_VERSION_URL, versionName: "1.0.27", versionCode: 28 },
-    installedVersionCode: 28,
-    installedVersionName: "1.0.27",
+    appMeta: { repo: "af1614891-commits/dr-haytham-talat-app", releaseJsonUrl: REMOTE_VERSION_URL, versionName: "1.0.29", versionCode: 30 },
+    installedVersionCode: 30,
+    installedVersionName: "1.0.29",
     latestRelease: null,
     firebaseReady: false,
     auth: null,
@@ -518,9 +518,11 @@
     const modal = ensurePlayerModal();
     modal.dataset.ytUrl = fullUrl;
     modal.querySelector("#htPlayerTitle").textContent = title || "مشاهدة المحاضرة";
-    const startSec = parseInt(startSeconds, 10) || 0;
-    const startParam = startSec > 0 ? `&start=${startSec}` : "";
-    modal.querySelector("#htPlayerIframe").src = `https://www.youtube-nocookie.com/embed/${vid}?autoplay=1&rel=0&playsinline=1${startParam}`;
+    const startSec = Math.max(0, Math.floor(Number(String(startSeconds || 0).replace(/[^0-9.]/g, "")) || 0));
+    const iframe = modal.querySelector("#htPlayerIframe");
+    const embedUrl = `https://www.youtube-nocookie.com/embed/${vid}?autoplay=1&rel=0&playsinline=1&start=${startSec}&t=${startSec}&enablejsapi=1`;
+    iframe.src = "about:blank";
+    setTimeout(() => { iframe.src = embedUrl; }, 60);
     updateMediaSession(title, vid);
 
     const audioOn = isAudioMode();
@@ -676,25 +678,66 @@
   async function checkForUpdates(manual = false) {
     if (manual) showToast("جاري فحص التحديثات...");
     try {
-      const res = await fetch(`${REMOTE_VERSION_URL}?t=${Date.now()}`, { cache: "no-store" });
-      if (!res.ok) throw new Error("HTTP " + res.status);
-      const remote = await res.json();
-      const remoteCode = Number(remote.versionCode) || 0;
-      const remoteName = String(remote.versionName || remoteCode || "");
-      const remoteApk = String(remote.apkUrl || remote.downloadUrl || "").trim();
+      let remote = null;
+      let remoteApk = "";
+      let releasePageUrl = "https://github.com/af1614891-commits/dr-haytham-talat-app/releases/latest";
+
+      // 1) Try version.json first
+      try {
+        const res = await fetch(`${REMOTE_VERSION_URL}?t=${Date.now()}`, { cache: "no-store" });
+        if (res.ok) remote = await res.json();
+      } catch (_) {}
+
+      // 2) Try GitHub Releases API to guarantee a real, existing APK URL (fixes 404!)
+      let latestApi = null;
+      try {
+        const ghRes = await fetch("https://api.github.com/repos/af1614891-commits/dr-haytham-talat-app/releases/latest", {
+          headers: { Accept: "application/vnd.github+json" },
+          cache: "no-store"
+        });
+        if (ghRes.ok) {
+          latestApi = await ghRes.json();
+          if (latestApi.html_url) releasePageUrl = latestApi.html_url;
+          const apkAsset = (latestApi.assets || []).find((a) => String(a.name || "").toLowerCase().endsWith(".apk"));
+          if (apkAsset && apkAsset.browser_download_url) {
+            remoteApk = apkAsset.browser_download_url;
+          }
+        }
+      } catch (_) {}
+
+      if (!remote && !latestApi) throw new Error("No update source reachable");
+
+      const remoteCode = Number(remote?.versionCode) || 0;
+      const remoteTag = String(latestApi?.tag_name || "").replace(/^v/i, "");
+      const remoteName = String(remote?.versionName || remoteTag || remoteCode || "");
+      const jsonApk = String(remote?.apkUrl || remote?.downloadUrl || "").trim();
+
+      // Prefer real asset URL from GitHub API to prevent 404 errors
+      if (!remoteApk) {
+        remoteApk = jsonApk || "https://github.com/af1614891-commits/dr-haytham-talat-app/releases/latest/download/app-debug.apk";
+      }
 
       const localCode = (window.AndroidBridge && typeof window.AndroidBridge.getVersionCode === "function")
         ? Number(window.AndroidBridge.getVersionCode()) || state.installedVersionCode
         : state.installedVersionCode;
-      if (remoteCode > localCode) {
-        state.latestRelease = Object.assign({}, remote, { apkUrl: remoteApk });
+
+      const hasNewer = (remoteCode > localCode) || (remoteTag && remoteTag !== state.installedVersionName && latestApi);
+
+      if (hasNewer) {
+        state.latestRelease = Object.assign({}, remote || {}, {
+          versionName: remoteName,
+          versionCode: remoteCode || localCode + 1,
+          apkUrl: remoteApk,
+          releaseUrl: releasePageUrl,
+          changelog: remote?.changelog || remote?.releaseNotes || latestApi?.body || "تحسينات وإضافات جديدة."
+        });
         if ($("updateBannerVer")) $("updateBannerVer").textContent = `v${remoteName}`;
         if ($("updateBanner")) $("updateBanner").classList.remove("hidden");
-        if ($("updateModalVersion")) $("updateModalVersion").textContent = `الإصدار ${remoteName} (Build ${remoteCode})`;
-        if ($("updateModalChangelog")) $("updateModalChangelog").textContent = remote.changelog || remote.releaseNotes || "تحسينات وإضافات جديدة.";
-        if ($("laterUpdateBtn")) $("laterUpdateBtn").classList.toggle("hidden", !!remote.forceUpdate);
-        if ($("closeUpdateModalBtn")) $("closeUpdateModalBtn").classList.toggle("hidden", !!remote.forceUpdate);
-        if (manual || remote.forceUpdate) openModal("updateModal");
+        if ($("updateModalVersion")) $("updateModalVersion").textContent = `الإصدار ${remoteName}${remoteCode ? " (Build " + remoteCode + ")" : ""}`;
+        if ($("updateModalChangelog")) $("updateModalChangelog").textContent = state.latestRelease.changelog;
+        if ($("laterUpdateBtn")) $("laterUpdateBtn").classList.toggle("hidden", !!remote?.forceUpdate);
+        if ($("closeUpdateModalBtn")) $("closeUpdateModalBtn").classList.toggle("hidden", !!remote?.forceUpdate);
+        if (manual || remote?.forceUpdate) openModal("updateModal");
       } else {
         if ($("updateBanner")) $("updateBanner").classList.add("hidden");
         if (manual) showToast(`أنت على أحدث إصدار (${state.installedVersionName})`);
@@ -740,9 +783,11 @@
 
     state.unsubscribers.push(
       state.db.collection(COL.books).onSnapshot((snap) => {
-        state.books = snap.docs
+        const fbBooks = snap.docs
           .map((d) => ({ id: d.id, ...d.data() }))
           .sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+        const existingIds = new Set(fbBooks.map((b) => b.id));
+        state.books = [...fbBooks, ...DEFAULT_BOOKS.filter((b) => !existingIds.has(b.id))];
         renderAll();
       }, (err) => console.warn("books error", err))
     );
@@ -2065,7 +2110,18 @@
       status.textContent = `تم العثور على ${matches.length} مقطع${matches.length === 40 ? "+" : ""} (مرتبطة بالثانية)`;
       resultsEl.innerHTML = matches.map((m) => {
         const vid = String(m.videoId || "");
-        const startSec = parseInt(m.start, 10) || 0;
+        let startSec = 0;
+        if (typeof m.start === "number") startSec = Math.floor(m.start);
+        else if (typeof m.start === "string" && m.start.includes(":")) {
+          const parts = m.start.split(":").map((n) => parseInt(n, 10) || 0);
+          startSec = parts.length === 3 ? parts[0]*3600 + parts[1]*60 + parts[2] : parts[0]*60 + (parts[1] || 0);
+        } else {
+          startSec = parseInt(m.start, 10) || 0;
+        }
+        if (!startSec && m.timestamp && String(m.timestamp).includes(":")) {
+          const parts = String(m.timestamp).split(":").map((n) => parseInt(n, 10) || 0);
+          startSec = parts.length === 3 ? parts[0]*3600 + parts[1]*60 + parts[2] : parts[0]*60 + (parts[1] || 0);
+        }
         const ts = m.timestamp || formatSecondsToTs(startSec);
         const title = getVideoTitleById(vid);
         const snippet = String(m.text || "").slice(0, 220);
