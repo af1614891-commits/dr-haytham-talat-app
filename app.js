@@ -43,7 +43,8 @@
     "author": "د. هيثم طلعت",
     "thumbUrl": "",
     "pdfUrl": "https://www.noor-book.com/%D9%83%D8%AA%D8%A7%D8%A8-%D8%A8%D8%B5%D8%A7%D8%A6%D8%B1-%C2%A6-%D8%A3%D9%83%D8%A8%D8%B1-%D9%85%D8%B4%D8%B1%D9%88%D8%B9-%D9%81%D9%83%D8%B1%D9%8A-%D9%81%D9%8A-%D9%86%D9%82%D8%AF-%D8%A7%D9%84%D8%A5%D9%84%D8%AD%D8%A7%D8%AF-pdf",
-    "downloadUrl": "https://www.noor-book.com/%D9%83%D8%AA%D8%A7%D8%A8-%D8%A8%D8%B5%D8%A7%D8%A6%D8%B1-%C2%A6-%D8%A3%D9%83%D8%A8%D8%B1-%D9%85%D8%B4%D8%B1%D9%88%D8%B9-%D9%81%D9%83%D8%B1%D9%8A-%D9%81%D9%8A-%D9%86%D9%82%D8%AF-%D8%A7%D9%84%D8%A5%D9%84%D8%AD%D8%A7%D8%AF-pdf"
+    "downloadUrl": "https://www.noor-book.com/%D9%83%D8%AA%D8%A7%D8%A8-%D8%A8%D8%B5%D8%A7%D8%A6%D8%B1-%C2%A6-%D8%A3%D9%83%D8%A8%D8%B1-%D9%85%D8%B4%D8%B1%D9%88%D8%B9-%D9%81%D9%83%D8%B1%D9%8A-%D9%81%D9%8A-%D9%86%D9%82%D8%AF-%D8%A7%D9%84%D8%A5%D9%84%D8%AD%D8%A7%D8%AF-pdf",
+    "url": "https://www.noor-book.com/%D9%83%D8%AA%D8%A7%D8%A8-%D8%A8%D8%B5%D8%A7%D8%A6%D8%B1-%C2%A6-%D8%A3%D9%83%D8%A8%D8%B1-%D9%85%D8%B4%D8%B1%D9%88%D8%B9-%D9%81%D9%83%D8%B1%D9%8A-%D9%81%D9%8A-%D9%86%D9%82%D8%AF-%D8%A7%D9%84%D8%A5%D9%84%D8%AD%D8%A7%D8%AF-pdf"
   },
   {
     "id": "noor_islam_atheism_qa",
@@ -52,7 +53,8 @@
     "author": "د. هيثم طلعت",
     "thumbUrl": "",
     "pdfUrl": "https://www.noor-book.com/%D9%83%D8%AA%D8%A7%D8%A8-%D8%A7%D9%84%D8%A7%D8%B3%D9%84%D8%A7%D9%85-%D9%88%D8%A7%D9%84%D8%A7%D9%84%D8%AD%D8%A7%D8%AF-%D9%88%D8%AC%D9%87%D8%A7-%D9%84%D9%88%D8%AC%D9%87-%D8%B3%D8%A4%D8%A7%D9%84-%D9%88%D8%AC%D9%88%D8%A7%D8%A8-pdf",
-    "downloadUrl": "https://www.noor-book.com/%D9%83%D8%AA%D8%A7%D8%A8-%D8%A7%D9%84%D8%A7%D8%B3%D9%84%D8%A7%D9%85-%D9%88%D8%A7%D9%84%D8%A7%D9%84%D8%AD%D8%A7%D8%AF-%D9%88%D8%AC%D9%87%D8%A7-%D9%84%D9%88%D8%AC%D9%87-%D8%B3%D8%A4%D8%A7%D9%84-%D9%88%D8%AC%D9%88%D8%A7%D8%A8-pdf"
+    "downloadUrl": "https://www.noor-book.com/%D9%83%D8%AA%D8%A7%D8%A8-%D8%A7%D9%84%D8%A7%D8%B3%D9%84%D8%A7%D9%85-%D9%88%D8%A7%D9%84%D8%A7%D9%84%D8%AD%D8%A7%D8%AF-%D9%88%D8%AC%D9%87%D8%A7-%D9%84%D9%88%D8%AC%D9%87-%D8%B3%D8%A4%D8%A7%D9%84-%D9%88%D8%AC%D9%88%D8%A7%D8%A8-pdf",
+    "url": "https://www.noor-book.com/%D9%83%D8%AA%D8%A7%D8%A8-%D8%A7%D9%84%D8%A7%D8%B3%D9%84%D8%A7%D9%85-%D9%88%D8%A7%D9%84%D8%A7%D9%84%D8%AD%D8%A7%D8%AF-%D9%88%D8%AC%D9%87%D8%A7-%D9%84%D9%88%D8%AC%D9%87-%D8%B3%D8%A4%D8%A7%D9%84-%D9%88%D8%AC%D9%88%D8%A7%D8%A8-pdf"
   },
   {
     "id": "noor_munkiru_sunnah",
@@ -61,7 +63,8 @@
     "author": "د. هيثم طلعت",
     "thumbUrl": "",
     "pdfUrl": "https://www.noor-book.com/%D9%83%D8%AA%D8%A7%D8%A8-%D9%85%D9%86%D9%83%D8%B1%D9%88-%D8%A7%D9%84%D8%B3%D9%86%D9%87-%D8%A7%D9%84%D9%85%D8%B0%D9%87%D8%A8-%D8%A7%D9%84%D8%B6%D8%A7%D9%84-%D8%B9%D9%86-%D8%A7%D9%84%D9%82%D8%B1%D8%A7%D9%86-pdf",
-    "downloadUrl": "https://www.noor-book.com/%D9%83%D8%AA%D8%A7%D8%A8-%D9%85%D9%86%D9%83%D8%B1%D9%88-%D8%A7%D9%84%D8%B3%D9%86%D9%87-%D8%A7%D9%84%D9%85%D8%B0%D9%87%D8%A8-%D8%A7%D9%84%D8%B6%D8%A7%D9%84-%D8%B9%D9%86-%D8%A7%D9%84%D9%82%D8%B1%D8%A7%D9%86-pdf"
+    "downloadUrl": "https://www.noor-book.com/%D9%83%D8%AA%D8%A7%D8%A8-%D9%85%D9%86%D9%83%D8%B1%D9%88-%D8%A7%D9%84%D8%B3%D9%86%D9%87-%D8%A7%D9%84%D9%85%D8%B0%D9%87%D8%A8-%D8%A7%D9%84%D8%B6%D8%A7%D9%84-%D8%B9%D9%86-%D8%A7%D9%84%D9%82%D8%B1%D8%A7%D9%86-pdf",
+    "url": "https://www.noor-book.com/%D9%83%D8%AA%D8%A7%D8%A8-%D9%85%D9%86%D9%83%D8%B1%D9%88-%D8%A7%D9%84%D8%B3%D9%86%D9%87-%D8%A7%D9%84%D9%85%D8%B0%D9%87%D8%A8-%D8%A7%D9%84%D8%B6%D8%A7%D9%84-%D8%B9%D9%86-%D8%A7%D9%84%D9%82%D8%B1%D8%A7%D9%86-pdf"
   },
   {
     "id": "noor_rasul_ummiyeen",
@@ -70,7 +73,8 @@
     "author": "د. هيثم طلعت",
     "thumbUrl": "",
     "pdfUrl": "https://www.noor-book.com/%D9%83%D8%AA%D8%A7%D8%A8-%D8%B1%D8%B3%D9%88%D9%84-%D8%A7%D9%84%D8%A7%D9%85%D9%8A%D9%8A%D9%86-pdf",
-    "downloadUrl": "https://www.noor-book.com/%D9%83%D8%AA%D8%A7%D8%A8-%D8%B1%D8%B3%D9%88%D9%84-%D8%A7%D9%84%D8%A7%D9%85%D9%8A%D9%8A%D9%86-pdf"
+    "downloadUrl": "https://www.noor-book.com/%D9%83%D8%AA%D8%A7%D8%A8-%D8%B1%D8%B3%D9%88%D9%84-%D8%A7%D9%84%D8%A7%D9%85%D9%8A%D9%8A%D9%86-pdf",
+    "url": "https://www.noor-book.com/%D9%83%D8%AA%D8%A7%D8%A8-%D8%B1%D8%B3%D9%88%D9%84-%D8%A7%D9%84%D8%A7%D9%85%D9%8A%D9%8A%D9%86-pdf"
   },
   {
     "id": "noor_ilhad_ruhi",
@@ -79,7 +83,8 @@
     "author": "د. هيثم طلعت",
     "thumbUrl": "",
     "pdfUrl": "https://www.noor-book.com/%D9%83%D8%AA%D8%A7%D8%A8-%D8%A7%D9%84%D8%A7%D9%84%D8%AD%D8%A7%D8%AF-%D8%A7%D9%84%D8%B1%D9%88%D8%AD%D9%8A-pdf",
-    "downloadUrl": "https://www.noor-book.com/%D9%83%D8%AA%D8%A7%D8%A8-%D8%A7%D9%84%D8%A7%D9%84%D8%AD%D8%A7%D8%AF-%D8%A7%D9%84%D8%B1%D9%88%D8%AD%D9%8A-pdf"
+    "downloadUrl": "https://www.noor-book.com/%D9%83%D8%AA%D8%A7%D8%A8-%D8%A7%D9%84%D8%A7%D9%84%D8%AD%D8%A7%D8%AF-%D8%A7%D9%84%D8%B1%D9%88%D8%AD%D9%8A-pdf",
+    "url": "https://www.noor-book.com/%D9%83%D8%AA%D8%A7%D8%A8-%D8%A7%D9%84%D8%A7%D9%84%D8%AD%D8%A7%D8%AF-%D8%A7%D9%84%D8%B1%D9%88%D8%AD%D9%8A-pdf"
   },
   {
     "id": "noor_40_errors_evolution",
@@ -88,7 +93,8 @@
     "author": "د. هيثم طلعت",
     "thumbUrl": "",
     "pdfUrl": "https://www.noor-book.com/%D9%83%D8%AA%D8%A7%D8%A8-%D9%A4%D9%A0-%D8%AE%D8%B7%D8%A7-%D9%81%D9%8A-%D9%86%D8%B8%D8%B1%D9%8A%D9%87-%D8%A7%D9%84%D8%AA%D8%B7%D9%88%D8%B1-%D8%A7%D8%AE%D8%B7%D8%A7%D8%A1-%D9%84%D8%A7-%D9%8A%D8%B1%D9%8A%D8%AF%D9%88%D9%86%D9%83-%D8%A7%D9%86-%D8%AA%D8%B9%D8%B1%D9%81%D9%87%D8%A7-%D8%AF-%D9%87%D9%8A%D8%AB%D9%85-%D8%B7%D9%84%D8%B9%D8%AA-pdf",
-    "downloadUrl": "https://www.noor-book.com/%D9%83%D8%AA%D8%A7%D8%A8-%D9%A4%D9%A0-%D8%AE%D8%B7%D8%A7-%D9%81%D9%8A-%D9%86%D8%B8%D8%B1%D9%8A%D9%87-%D8%A7%D9%84%D8%AA%D8%B7%D9%88%D8%B1-%D8%A7%D8%AE%D8%B7%D8%A7%D8%A1-%D9%84%D8%A7-%D9%8A%D8%B1%D9%8A%D8%AF%D9%88%D9%86%D9%83-%D8%A7%D9%86-%D8%AA%D8%B9%D8%B1%D9%81%D9%87%D8%A7-%D8%AF-%D9%87%D9%8A%D8%AB%D9%85-%D8%B7%D9%84%D8%B9%D8%AA-pdf"
+    "downloadUrl": "https://www.noor-book.com/%D9%83%D8%AA%D8%A7%D8%A8-%D9%A4%D9%A0-%D8%AE%D8%B7%D8%A7-%D9%81%D9%8A-%D9%86%D8%B8%D8%B1%D9%8A%D9%87-%D8%A7%D9%84%D8%AA%D8%B7%D9%88%D8%B1-%D8%A7%D8%AE%D8%B7%D8%A7%D8%A1-%D9%84%D8%A7-%D9%8A%D8%B1%D9%8A%D8%AF%D9%88%D9%86%D9%83-%D8%A7%D9%86-%D8%AA%D8%B9%D8%B1%D9%81%D9%87%D8%A7-%D8%AF-%D9%87%D9%8A%D8%AB%D9%85-%D8%B7%D9%84%D8%B9%D8%AA-pdf",
+    "url": "https://www.noor-book.com/%D9%83%D8%AA%D8%A7%D8%A8-%D9%A4%D9%A0-%D8%AE%D8%B7%D8%A7-%D9%81%D9%8A-%D9%86%D8%B8%D8%B1%D9%8A%D9%87-%D8%A7%D9%84%D8%AA%D8%B7%D9%88%D8%B1-%D8%A7%D8%AE%D8%B7%D8%A7%D8%A1-%D9%84%D8%A7-%D9%8A%D8%B1%D9%8A%D8%AF%D9%88%D9%86%D9%83-%D8%A7%D9%86-%D8%AA%D8%B9%D8%B1%D9%81%D9%87%D8%A7-%D8%AF-%D9%87%D9%8A%D8%AB%D9%85-%D8%B7%D9%84%D8%B9%D8%AA-pdf"
   },
   {
     "id": "noor_hinduism",
@@ -97,7 +103,8 @@
     "author": "د. هيثم طلعت",
     "thumbUrl": "",
     "pdfUrl": "https://www.noor-book.com/%D9%83%D8%AA%D8%A7%D8%A8-%D8%A7%D9%84%D9%87%D9%86%D8%AF%D9%88%D8%B3%D9%8A%D8%A9-pdf-1653073704",
-    "downloadUrl": "https://www.noor-book.com/%D9%83%D8%AA%D8%A7%D8%A8-%D8%A7%D9%84%D9%87%D9%86%D8%AF%D9%88%D8%B3%D9%8A%D8%A9-pdf-1653073704"
+    "downloadUrl": "https://www.noor-book.com/%D9%83%D8%AA%D8%A7%D8%A8-%D8%A7%D9%84%D9%87%D9%86%D8%AF%D9%88%D8%B3%D9%8A%D8%A9-pdf-1653073704",
+    "url": "https://www.noor-book.com/%D9%83%D8%AA%D8%A7%D8%A8-%D8%A7%D9%84%D9%87%D9%86%D8%AF%D9%88%D8%B3%D9%8A%D8%A9-pdf-1653073704"
   },
   {
     "id": "noor_how_to_invite",
@@ -106,7 +113,8 @@
     "author": "د. هيثم طلعت",
     "thumbUrl": "",
     "pdfUrl": "https://www.noor-book.com/%D9%83%D8%AA%D8%A7%D8%A8-%D9%83%D9%8A%D9%81-%D8%AA%D8%AF%D8%B9%D9%88-%D9%85%D9%84%D8%AD%D8%AF%D8%A7-%D8%A8%D9%88%D8%B0%D9%8A%D8%A7-%D9%87%D9%86%D8%AF%D9%88%D8%B3%D9%8A%D8%A7-%D9%83%D8%AA%D8%A7%D8%A8%D9%8A%D8%A7-%D8%A7%D9%84%D9%8A-%D8%A7%D9%84%D8%A7%D8%B3%D9%84%D8%A7%D9%85-%D8%B3%D8%A4%D8%A7%D9%84-%D9%88%D8%AC%D9%88%D8%A7%D8%A8-pdf",
-    "downloadUrl": "https://www.noor-book.com/%D9%83%D8%AA%D8%A7%D8%A8-%D9%83%D9%8A%D9%81-%D8%AA%D8%AF%D8%B9%D9%88-%D9%85%D9%84%D8%AD%D8%AF%D8%A7-%D8%A8%D9%88%D8%B0%D9%8A%D8%A7-%D9%87%D9%86%D8%AF%D9%88%D8%B3%D9%8A%D8%A7-%D9%83%D8%AA%D8%A7%D8%A8%D9%8A%D8%A7-%D8%A7%D9%84%D9%8A-%D8%A7%D9%84%D8%A7%D8%B3%D9%84%D8%A7%D9%85-%D8%B3%D8%A4%D8%A7%D9%84-%D9%88%D8%AC%D9%88%D8%A7%D8%A8-pdf"
+    "downloadUrl": "https://www.noor-book.com/%D9%83%D8%AA%D8%A7%D8%A8-%D9%83%D9%8A%D9%81-%D8%AA%D8%AF%D8%B9%D9%88-%D9%85%D9%84%D8%AD%D8%AF%D8%A7-%D8%A8%D9%88%D8%B0%D9%8A%D8%A7-%D9%87%D9%86%D8%AF%D9%88%D8%B3%D9%8A%D8%A7-%D9%83%D8%AA%D8%A7%D8%A8%D9%8A%D8%A7-%D8%A7%D9%84%D9%8A-%D8%A7%D9%84%D8%A7%D8%B3%D9%84%D8%A7%D9%85-%D8%B3%D8%A4%D8%A7%D9%84-%D9%88%D8%AC%D9%88%D8%A7%D8%A8-pdf",
+    "url": "https://www.noor-book.com/%D9%83%D8%AA%D8%A7%D8%A8-%D9%83%D9%8A%D9%81-%D8%AA%D8%AF%D8%B9%D9%88-%D9%85%D9%84%D8%AD%D8%AF%D8%A7-%D8%A8%D9%88%D8%B0%D9%8A%D8%A7-%D9%87%D9%86%D8%AF%D9%88%D8%B3%D9%8A%D8%A7-%D9%83%D8%AA%D8%A7%D8%A8%D9%8A%D8%A7-%D8%A7%D9%84%D9%8A-%D8%A7%D9%84%D8%A7%D8%B3%D9%84%D8%A7%D9%85-%D8%B3%D8%A4%D8%A7%D9%84-%D9%88%D8%AC%D9%88%D8%A7%D8%A8-pdf"
   },
   {
     "id": "noor_losous_alakhira",
@@ -115,7 +123,8 @@
     "author": "د. هيثم طلعت",
     "thumbUrl": "",
     "pdfUrl": "https://www.noor-book.com/%D9%83%D8%AA%D8%A7%D8%A8-%D9%84%D8%B5%D9%88%D8%B5-%D8%A7%D9%84%D8%A2%D8%AE%D8%B1%D8%A9-%D8%AA%D9%81%D9%86%D9%8A%D8%AF-%D8%A2%D8%B1%D8%A7%D8%A1-%D8%A7%D9%84%D9%85%D9%84%D8%AD%D8%AF%D9%8A%D9%86-%D9%81%D9%8A-%D8%A7%D9%84%D9%83%D9%88%D9%86-%D9%88%D8%A7%D9%84%D8%AD%D9%8A%D8%A7%D8%A9-pdf",
-    "downloadUrl": "https://www.noor-book.com/%D9%83%D8%AA%D8%A7%D8%A8-%D9%84%D8%B5%D9%88%D8%B5-%D8%A7%D9%84%D8%A2%D8%AE%D8%B1%D8%A9-%D8%AA%D9%81%D9%86%D9%8A%D8%AF-%D8%A2%D8%B1%D8%A7%D8%A1-%D8%A7%D9%84%D9%85%D9%84%D8%AD%D8%AF%D9%8A%D9%86-%D9%81%D9%8A-%D8%A7%D9%84%D9%83%D9%88%D9%86-%D9%88%D8%A7%D9%84%D8%AD%D9%8A%D8%A7%D8%A9-pdf"
+    "downloadUrl": "https://www.noor-book.com/%D9%83%D8%AA%D8%A7%D8%A8-%D9%84%D8%B5%D9%88%D8%B5-%D8%A7%D9%84%D8%A2%D8%AE%D8%B1%D8%A9-%D8%AA%D9%81%D9%86%D9%8A%D8%AF-%D8%A2%D8%B1%D8%A7%D8%A1-%D8%A7%D9%84%D9%85%D9%84%D8%AD%D8%AF%D9%8A%D9%86-%D9%81%D9%8A-%D8%A7%D9%84%D9%83%D9%88%D9%86-%D9%88%D8%A7%D9%84%D8%AD%D9%8A%D8%A7%D8%A9-pdf",
+    "url": "https://www.noor-book.com/%D9%83%D8%AA%D8%A7%D8%A8-%D9%84%D8%B5%D9%88%D8%B5-%D8%A7%D9%84%D8%A2%D8%AE%D8%B1%D8%A9-%D8%AA%D9%81%D9%86%D9%8A%D8%AF-%D8%A2%D8%B1%D8%A7%D8%A1-%D8%A7%D9%84%D9%85%D9%84%D8%AD%D8%AF%D9%8A%D9%86-%D9%81%D9%8A-%D8%A7%D9%84%D9%83%D9%88%D9%86-%D9%88%D8%A7%D9%84%D8%AD%D9%8A%D8%A7%D8%A9-pdf"
   },
   {
     "id": "noor_shifa_sudur",
@@ -124,7 +133,8 @@
     "author": "د. هيثم طلعت",
     "thumbUrl": "",
     "pdfUrl": "https://www.noor-book.com/%D9%83%D8%AA%D8%A7%D8%A8-%D8%B4%D9%81%D8%A7%D8%A1-%D9%84%D9%85%D8%A7-%D9%81%D9%8A-%D8%A7%D9%84%D8%B5%D8%AF%D9%88%D8%B1-%D9%87%D8%AF%D8%A7%D9%8A%D9%87-%D9%84%D9%84%D9%85%D9%84%D8%AD%D8%AF%D9%8A%D9%86-pdf",
-    "downloadUrl": "https://www.noor-book.com/%D9%83%D8%AA%D8%A7%D8%A8-%D8%B4%D9%81%D8%A7%D8%A1-%D9%84%D9%85%D8%A7-%D9%81%D9%8A-%D8%A7%D9%84%D8%B5%D8%AF%D9%88%D8%B1-%D9%87%D8%AF%D8%A7%D9%8A%D9%87-%D9%84%D9%84%D9%85%D9%84%D8%AD%D8%AF%D9%8A%D9%86-pdf"
+    "downloadUrl": "https://www.noor-book.com/%D9%83%D8%AA%D8%A7%D8%A8-%D8%B4%D9%81%D8%A7%D8%A1-%D9%84%D9%85%D8%A7-%D9%81%D9%8A-%D8%A7%D9%84%D8%B5%D8%AF%D9%88%D8%B1-%D9%87%D8%AF%D8%A7%D9%8A%D9%87-%D9%84%D9%84%D9%85%D9%84%D8%AD%D8%AF%D9%8A%D9%86-pdf",
+    "url": "https://www.noor-book.com/%D9%83%D8%AA%D8%A7%D8%A8-%D8%B4%D9%81%D8%A7%D8%A1-%D9%84%D9%85%D8%A7-%D9%81%D9%8A-%D8%A7%D9%84%D8%B5%D8%AF%D9%88%D8%B1-%D9%87%D8%AF%D8%A7%D9%8A%D9%87-%D9%84%D9%84%D9%85%D9%84%D8%AD%D8%AF%D9%8A%D9%86-pdf"
   },
   {
     "id": "noor_faith_or_chaos",
@@ -133,7 +143,8 @@
     "author": "د. هيثم طلعت",
     "thumbUrl": "",
     "pdfUrl": "https://www.noor-book.com/%D9%83%D8%AA%D8%A7%D8%A8-%D8%A7%D9%85%D8%A7-%D8%A7%D9%84%D8%A7%D9%8A%D9%85%D8%A7%D9%86-%D8%A7%D9%88-%D8%A7%D9%84%D9%81%D9%88%D8%B6%D9%8A-pdf",
-    "downloadUrl": "https://www.noor-book.com/%D9%83%D8%AA%D8%A7%D8%A8-%D8%A7%D9%85%D8%A7-%D8%A7%D9%84%D8%A7%D9%8A%D9%85%D8%A7%D9%86-%D8%A7%D9%88-%D8%A7%D9%84%D9%81%D9%88%D8%B6%D9%8A-pdf"
+    "downloadUrl": "https://www.noor-book.com/%D9%83%D8%AA%D8%A7%D8%A8-%D8%A7%D9%85%D8%A7-%D8%A7%D9%84%D8%A7%D9%8A%D9%85%D8%A7%D9%86-%D8%A7%D9%88-%D8%A7%D9%84%D9%81%D9%88%D8%B6%D9%8A-pdf",
+    "url": "https://www.noor-book.com/%D9%83%D8%AA%D8%A7%D8%A8-%D8%A7%D9%85%D8%A7-%D8%A7%D9%84%D8%A7%D9%8A%D9%85%D8%A7%D9%86-%D8%A7%D9%88-%D8%A7%D9%84%D9%81%D9%88%D8%B6%D9%8A-pdf"
   },
   {
     "id": "noor_polygamy",
@@ -142,7 +153,8 @@
     "author": "د. هيثم طلعت",
     "thumbUrl": "",
     "pdfUrl": "https://www.noor-book.com/%D9%83%D8%AA%D8%A7%D8%A8-%D8%A7%D9%84%D8%AA%D8%B9%D8%AF%D8%AF-%D9%81%D9%8A-%D8%A7%D9%84%D8%A7%D8%B3%D9%84%D8%A7%D9%85-pdf",
-    "downloadUrl": "https://www.noor-book.com/%D9%83%D8%AA%D8%A7%D8%A8-%D8%A7%D9%84%D8%AA%D8%B9%D8%AF%D8%AF-%D9%81%D9%8A-%D8%A7%D9%84%D8%A7%D8%B3%D9%84%D8%A7%D9%85-pdf"
+    "downloadUrl": "https://www.noor-book.com/%D9%83%D8%AA%D8%A7%D8%A8-%D8%A7%D9%84%D8%AA%D8%B9%D8%AF%D8%AF-%D9%81%D9%8A-%D8%A7%D9%84%D8%A7%D8%B3%D9%84%D8%A7%D9%85-pdf",
+    "url": "https://www.noor-book.com/%D9%83%D8%AA%D8%A7%D8%A8-%D8%A7%D9%84%D8%AA%D8%B9%D8%AF%D8%AF-%D9%81%D9%8A-%D8%A7%D9%84%D8%A7%D8%B3%D9%84%D8%A7%D9%85-pdf"
   },
   {
     "id": "noor_debating_atheists",
@@ -151,7 +163,8 @@
     "author": "د. هيثم طلعت",
     "thumbUrl": "",
     "pdfUrl": "https://www.noor-book.com/%D9%83%D8%AA%D8%A7%D8%A8-%D9%85%D9%86%D8%A7%D8%B8%D8%B1%D9%87-%D8%A7%D9%84%D9%85%D9%84%D8%AD%D8%AF%D9%8A%D9%86-pdf",
-    "downloadUrl": "https://www.noor-book.com/%D9%83%D8%AA%D8%A7%D8%A8-%D9%85%D9%86%D8%A7%D8%B8%D8%B1%D9%87-%D8%A7%D9%84%D9%85%D9%84%D8%AD%D8%AF%D9%8A%D9%86-pdf"
+    "downloadUrl": "https://www.noor-book.com/%D9%83%D8%AA%D8%A7%D8%A8-%D9%85%D9%86%D8%A7%D8%B8%D8%B1%D9%87-%D8%A7%D9%84%D9%85%D9%84%D8%AD%D8%AF%D9%8A%D9%86-pdf",
+    "url": "https://www.noor-book.com/%D9%83%D8%AA%D8%A7%D8%A8-%D9%85%D9%86%D8%A7%D8%B8%D8%B1%D9%87-%D8%A7%D9%84%D9%85%D9%84%D8%AD%D8%AF%D9%8A%D9%86-pdf"
   },
   {
     "id": "noor_priesthood_new_atheism",
@@ -160,7 +173,8 @@
     "author": "د. هيثم طلعت",
     "thumbUrl": "",
     "pdfUrl": "https://www.noor-book.com/%D9%83%D8%AA%D8%A7%D8%A8-%D9%83%D9%87%D9%86%D9%87-%D8%A7%D9%84%D8%A7%D9%84%D8%AD%D8%A7%D8%AF-%D8%A7%D9%84%D8%AC%D8%AF%D9%8A%D8%AF-pdf",
-    "downloadUrl": "https://www.noor-book.com/%D9%83%D8%AA%D8%A7%D8%A8-%D9%83%D9%87%D9%86%D9%87-%D8%A7%D9%84%D8%A7%D9%84%D8%AD%D8%A7%D8%AF-%D8%A7%D9%84%D8%AC%D8%AF%D9%8A%D8%AF-pdf"
+    "downloadUrl": "https://www.noor-book.com/%D9%83%D8%AA%D8%A7%D8%A8-%D9%83%D9%87%D9%86%D9%87-%D8%A7%D9%84%D8%A7%D9%84%D8%AD%D8%A7%D8%AF-%D8%A7%D9%84%D8%AC%D8%AF%D9%8A%D8%AF-pdf",
+    "url": "https://www.noor-book.com/%D9%83%D8%AA%D8%A7%D8%A8-%D9%83%D9%87%D9%86%D9%87-%D8%A7%D9%84%D8%A7%D9%84%D8%AD%D8%A7%D8%AF-%D8%A7%D9%84%D8%AC%D8%AF%D9%8A%D8%AF-pdf"
   },
   {
     "id": "noor_book_265086",
@@ -169,14 +183,15 @@
     "author": "د. هيثم طلعت",
     "thumbUrl": "",
     "pdfUrl": "https://www.noor-book.com/book/review/265086",
-    "downloadUrl": "https://www.noor-book.com/book/review/265086"
+    "downloadUrl": "https://www.noor-book.com/book/review/265086",
+    "url": "https://www.noor-book.com/book/review/265086"
   }
 ];
 
   const state = {
-    appMeta: { repo: "af1614891-commits/dr-haytham-talat-app", releaseJsonUrl: REMOTE_VERSION_URL, versionName: "1.0.29", versionCode: 30 },
-    installedVersionCode: 30,
-    installedVersionName: "1.0.29",
+    appMeta: { repo: "af1614891-commits/dr-haytham-talat-app", releaseJsonUrl: REMOTE_VERSION_URL, versionName: "1.0.30", versionCode: 31 },
+    installedVersionCode: 31,
+    installedVersionName: "1.0.30",
     latestRelease: null,
     firebaseReady: false,
     auth: null,
@@ -579,7 +594,7 @@
   }
 
   function openBuiltInPdfReader(book) {
-    const rawUrl = safeUrl(book.url);
+    const rawUrl = safeUrl(book.url || book.pdfUrl || book.downloadUrl || "");
     if (!rawUrl) {
       showToast("رابط الكتاب غير صالح", true);
       return;
@@ -721,7 +736,19 @@
         ? Number(window.AndroidBridge.getVersionCode()) || state.installedVersionCode
         : state.installedVersionCode;
 
-      const hasNewer = (remoteCode > localCode) || (remoteTag && remoteTag !== state.installedVersionName && latestApi);
+      function compareSemver(a, b) {
+        const pa = String(a || "").replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);
+        const pb = String(b || "").replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);
+        for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+          const da = pa[i] || 0, db = pb[i] || 0;
+          if (da > db) return 1;
+          if (da < db) return -1;
+        }
+        return 0;
+      }
+      const hasNewer = (remoteCode > 0 && localCode > 0)
+        ? (remoteCode > localCode)
+        : (remoteTag && compareSemver(remoteTag, state.installedVersionName) > 0);
 
       if (hasNewer) {
         state.latestRelease = Object.assign({}, remote || {}, {
